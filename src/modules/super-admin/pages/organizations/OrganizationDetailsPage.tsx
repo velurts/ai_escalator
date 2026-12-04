@@ -43,7 +43,7 @@ export function OrganizationDetailsPage() {
     <div className="space-y-6">
       <PageHeader
         title={org.name}
-        description={`Organization ID: ${org.id} â€¢ Created ${formatDate(org.createdAt)}`}
+        description={`Organization ID: ${org.id} • Created ${formatDate(org.createdAt)}`}
         breadcrumbs={[
           { label: 'Dashboard', to: ROUTES.SUPER_ADMIN.DASHBOARD },
           { label: 'Organizations', to: ROUTES.SUPER_ADMIN.ORGANIZATIONS },
@@ -104,7 +104,7 @@ export function OrganizationDetailsPage() {
                 <div>
                   <p className="text-sm font-semibold text-slate-900">{site.name}</p>
                   <p className="text-xs text-slate-500">
-                    {site.city}, {site.state} â€¢ {site.cameraCount} cameras
+                    {site.city}, {site.state} • {site.cameraCount} cameras
                   </p>
                 </div>
                 <StatusBadge status={site.status} />

@@ -72,7 +72,7 @@ export function CameraPlayer({
           />
           <span className="truncate font-semibold">{cameraName}</span>
           {location && !compact && (
-            <span className="hidden truncate text-slate-300 sm:inline">â€¢ {location}</span>
+            <span className="hidden truncate text-slate-300 sm:inline">• {location}</span>
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -150,7 +150,7 @@ export function CameraPlayer({
             <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
               <CameraIcon className="h-8 w-8 text-slate-500/70 mb-1.5" />
               <span className="text-[11px] font-medium tracking-wider uppercase text-slate-400">
-                Mock Live Feed â€¢ {playbackFormat.toUpperCase()}
+                Mock Live Feed • {playbackFormat.toUpperCase()}
               </span>
               <span className="mt-0.5 font-mono text-[10px] text-slate-500">{streamUrl}</span>
             </div>

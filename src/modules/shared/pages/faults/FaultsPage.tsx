@@ -11,6 +11,7 @@ import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { ROUTES } from '@/config/routes';
+import { useAuth } from '@/modules/shared/hooks/useAuth';
 import { useCameras } from '@/modules/shared/queries/cameraQueries';
 import { useFaults } from '@/modules/shared/queries/faultQueries';
 import { useSites } from '@/modules/admin/queries/siteQueries';
@@ -26,11 +27,12 @@ interface FaultsPageProps {
 }
 
 export function FaultsPage({
-  isAdmin = true,
+  isAdmin: _isAdmin = true,
   defaultSeverity = 'ALL',
   title = 'Fault Monitoring',
 }: FaultsPageProps) {
   const user = useAppSelector((s) => s.auth.user);
+  const { isSuperAdmin, isAdmin: isOrgAdmin } = useAuth();
   const [search, setSearch] = useState('');
   const [siteFilter, setSiteFilter] = useState('ALL');
   const [cameraFilter, setCameraFilter] = useState('ALL');
@@ -40,13 +42,19 @@ export function FaultsPage({
   const [selectedFault, setSelectedFault] = useState<Fault | null>(null);
   const [evidenceTab, setEvidenceTab] = useState<'video' | 'snapshot'>('video');
 
-  const { data: sitesData } = useSites({ pageSize: 100 });
-  const { data: camerasData } = useCameras({ pageSize: 100 });
+  const { data: sitesData } = useSites({
+    organizationId: isSuperAdmin ? undefined : user?.organizationId,
+    pageSize: 100,
+  });
+  const { data: camerasData } = useCameras({
+    organizationId: isSuperAdmin ? undefined : user?.organizationId,
+    pageSize: 100,
+  });
   const { data, isLoading, isError, error, refetch } = useFaults({
     page,
     pageSize: 10,
     search,
-    organizationId: isAdmin ? undefined : user?.organizationId,
+    organizationId: isSuperAdmin ? undefined : user?.organizationId,
     siteId: siteFilter,
     cameraId: cameraFilter,
     equipmentType: equipmentFilter as 'ALL' | 'LIFT' | 'ESCALATOR',
@@ -55,8 +63,33 @@ export function FaultsPage({
     endDate: dateRange.endDate,
   });
 
-  const sites = sitesData?.items ?? [];
-  const cameras = camerasData?.items ?? [];
+  const sites = (sitesData?.items ?? []).filter(
+    (s) =>
+      isSuperAdmin ||
+      isOrgAdmin ||
+      !user?.assignedSiteIds.length ||
+      user.assignedSiteIds.includes(s.id)
+  );
+  const cameras = (camerasData?.items ?? []).filter(
+    (c) =>
+      (isSuperAdmin ||
+        isOrgAdmin ||
+        !user?.assignedSiteIds.length ||
+        (c.siteId ? user.assignedSiteIds.includes(c.siteId) : false)) &&
+      (siteFilter === 'ALL' || c.siteId === siteFilter)
+  );
+  const visibleFaults = (data?.items ?? []).filter(
+    (f) =>
+      isSuperAdmin ||
+      isOrgAdmin ||
+      !user?.assignedSiteIds.length ||
+      user.assignedSiteIds.includes(f.siteId)
+  );
+  const dashboardRoute = isSuperAdmin
+    ? ROUTES.SUPER_ADMIN.DASHBOARD
+    : isOrgAdmin
+    ? ROUTES.ADMIN.DASHBOARD
+    : ROUTES.USER.DASHBOARD;
 
   const columns: ColumnDef<Fault>[] = [
     {
@@ -144,7 +177,7 @@ export function FaultsPage({
         title={title}
         description="AI-detected camera faults and anomalies supplied by the backend detection pipeline."
         breadcrumbs={[
-          { label: 'Dashboard', to: isAdmin ? ROUTES.ADMIN.DASHBOARD : ROUTES.USER.DASHBOARD },
+          { label: 'Dashboard', to: dashboardRoute },
           { label: title },
         ]}
       />
@@ -174,6 +207,7 @@ export function FaultsPage({
             value={siteFilter}
             onChange={(v) => {
               setSiteFilter(v);
+              setCameraFilter('ALL');
               setPage(1);
             }}
             allLabel="All Sites"
@@ -207,7 +241,7 @@ export function FaultsPage({
       </div>
 
       <DataTable
-        data={data?.items ?? []}
+        data={visibleFaults}
         columns={columns}
         keyExtractor={(f) => f.id}
         isLoading={isLoading}

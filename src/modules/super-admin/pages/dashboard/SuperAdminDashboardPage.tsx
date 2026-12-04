@@ -1,4 +1,4 @@
-import { Building2, Camera, ShieldCheck, Users, Wifi, WifiOff } from 'lucide-react';
+import { Activity, ArrowUpDown, Building2, Camera, ShieldCheck, Users, Wifi, WifiOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
@@ -48,6 +48,14 @@ export function SuperAdminDashboardPage() {
   const totalRegularUsers = users.filter((u) => u.role !== 'Super Admin' && u.role !== 'Admin').length;
   const activeCameras = cameras.filter((c) => c.isActive && c.connectionStatus === 'Online').length;
   const inactiveCameras = cameras.length - activeCameras;
+
+  const liftCameras = cameras.filter((c) => c.equipmentType === 'LIFT');
+  const liftOnline = liftCameras.filter((c) => c.connectionStatus === 'Online').length;
+  const liftOffline = liftCameras.length - liftOnline;
+
+  const escalatorCameras = cameras.filter((c) => c.equipmentType === 'ESCALATOR');
+  const escalatorOnline = escalatorCameras.filter((c) => c.connectionStatus === 'Online').length;
+  const escalatorOffline = escalatorCameras.length - escalatorOnline;
 
   const statusColumns: ColumnDef<CameraStatus>[] = [
     {
@@ -138,16 +146,20 @@ export function SuperAdminDashboardPage() {
           onClick={() => navigate(ROUTES.SUPER_ADMIN.CAMERAS)}
         />
         <StatCard
-          title="Detected Faults"
-          value={data.stats.totalDetectedFaults}
-          icon={<Camera className="h-5 w-5" />}
-          accentColor="warning"
+          title="Total Lifts"
+          value={liftCameras.length}
+          subtitle={`${liftOnline} online • ${liftOffline} offline`}
+          icon={<ArrowUpDown className="h-5 w-5" />}
+          accentColor="accent"
+          onClick={() => navigate(ROUTES.SUPER_ADMIN.CAMERAS)}
         />
         <StatCard
-          title="Active Alerts"
-          value={data.stats.activeAlerts}
-          icon={<Building2 className="h-5 w-5" />}
-          accentColor="danger"
+          title="Total Escalators"
+          value={escalatorCameras.length}
+          subtitle={`${escalatorOnline} online • ${escalatorOffline} offline`}
+          icon={<Activity className="h-5 w-5" />}
+          accentColor="warning"
+          onClick={() => navigate(ROUTES.SUPER_ADMIN.CAMERAS)}
         />
       </div>
 

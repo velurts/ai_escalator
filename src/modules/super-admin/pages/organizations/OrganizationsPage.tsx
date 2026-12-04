@@ -12,19 +12,22 @@ import { Label } from '@/modules/shared/components/ui/label';
 import { Select } from '@/modules/shared/components/ui/select';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { ROUTES } from '@/config/routes';
+import { useSites } from '@/modules/admin/queries/siteQueries';
+import { useCameras } from '@/modules/shared/queries/cameraQueries';
 import {
   useCreateOrganization,
   useDeleteOrganization,
   useOrganizations,
   useUpdateOrganization,
 } from '@/modules/super-admin/queries/organizationQueries';
-import type { EntityStatus, Organization } from '@/modules/shared/types';
+import type { EntityStatus, EquipmentType, Organization } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
 import { formatDate } from '@/modules/shared/utils/formatters';
 
@@ -60,6 +63,27 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   });
 
   const { data: allOrgsSummary } = useOrganizations({ pageSize: 100 });
+  const { data: allSitesData } = useSites({ pageSize: 500 });
+  const { data: allCamerasData } = useCameras({ pageSize: 500 });
+
+  const allSites = allSitesData?.items ?? [];
+  const allCameras = allCamerasData?.items ?? [];
+
+  const getOrgSiteCount = (orgId: string) =>
+    allSites.filter((s) => s.organizationId === orgId).length;
+
+  const getOrgEquipmentTypes = (orgId: string): EquipmentType[] => {
+    const types = new Set<EquipmentType>();
+    allSites
+      .filter((s) => s.organizationId === orgId)
+      .forEach((s) => s.equipmentTypes?.forEach((t) => types.add(t)));
+    allCameras
+      .filter((c) => c.organizationId === orgId && c.equipmentType)
+      .forEach((c) => {
+        if (c.equipmentType) types.add(c.equipmentType);
+      });
+    return Array.from(types);
+  };
 
   const totalOrganizations = allOrgsSummary?.total ?? data?.total ?? 0;
   const activeOrganizations = (allOrgsSummary?.items ?? []).filter((o) => o.status === 'Active').length;
@@ -183,6 +207,31 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       key: 'phone',
       header: 'Phone',
       render: (org) => <span className="text-xs text-slate-600">{org.phone}</span>,
+    },
+    {
+      key: 'sites',
+      header: 'Sites',
+      render: (org) => {
+        const count = getOrgSiteCount(org.id);
+        return (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
+            <MapPin className="h-3.5 w-3.5 text-slate-400" />
+            {count} {count === 1 ? 'Site' : 'Sites'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'equipment',
+      header: 'Equipment',
+      render: (org) => {
+        const eqTypes = getOrgEquipmentTypes(org.id);
+        return eqTypes.length > 0 ? (
+          <EquipmentBadge equipmentTypes={eqTypes} />
+        ) : (
+          <span className="text-xs text-slate-400">None</span>
+        );
+      },
     },
     {
       key: 'status',

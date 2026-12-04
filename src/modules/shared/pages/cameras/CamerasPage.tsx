@@ -253,13 +253,13 @@ export function CamerasPage({
       header: 'Camera',
       sortable: true,
       render: (c) => (
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-[210px]">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#123B32]/10 text-[#123B32]">
             <CameraIcon className="h-4 w-4" />
           </div>
-          <div>
-            <p className="font-semibold text-slate-900">{c.name}</p>
-            <p className="text-xs text-slate-500">{c.referenceId}</p>
+          <div className="min-w-0">
+            <p className="font-semibold text-slate-900 whitespace-nowrap">{c.name}</p>
+            <p className="text-xs text-slate-500 whitespace-nowrap">{c.referenceId}</p>
           </div>
         </div>
       ),
@@ -268,11 +268,11 @@ export function CamerasPage({
       key: 'siteName',
       header: isSuperAdmin ? 'Organization & Site' : 'Site & Location',
       render: (c) => (
-        <div>
-          <p className="text-xs font-medium text-slate-800">
+        <div className="min-w-[200px]">
+          <p className="text-xs font-medium text-slate-800 whitespace-nowrap">
             {isSuperAdmin
               ? c.organizationId
-                ? `${c.organizationName} â€¢ ${c.siteName}`
+                ? `${c.organizationName} • ${c.siteName}`
                 : 'Unassigned (General)'
               : c.siteName}
           </p>
@@ -294,7 +294,7 @@ export function CamerasPage({
       key: 'equipmentUsageMinutes',
       header: 'Usage / Idle Time',
       render: (c) => (
-        <div className="text-xs">
+        <div className="text-xs whitespace-nowrap">
           <p className="font-medium text-emerald-700">
             Run: {formatDuration((c.equipmentUsageMinutes ?? 0) * 60)}
           </p>
@@ -314,7 +314,7 @@ export function CamerasPage({
       key: 'lastConnectedTime',
       header: 'Last Connected',
       sortable: true,
-      render: (c) => <span className="text-xs text-slate-500">{formatRelativeTime(c.lastConnectedTime)}</span>,
+      render: (c) => <span className="text-xs text-slate-500 whitespace-nowrap">{formatRelativeTime(c.lastConnectedTime)}</span>,
     },
     {
       key: 'actions',

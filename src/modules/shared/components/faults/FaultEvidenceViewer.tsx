@@ -58,7 +58,7 @@ export function FaultEvidenceViewer({
             <div className="flex items-center gap-2 min-w-0">
               <span className="h-2 w-2 shrink-0 rounded-full bg-red-500 animate-pulse" />
               <span className="font-semibold truncate">{fault.cameraName}</span>
-              <span className="hidden text-slate-400 sm:inline font-mono">â€¢ {fault.eventId}</span>
+              <span className="hidden text-slate-400 sm:inline font-mono">• {fault.eventId}</span>
             </div>
             <span className="shrink-0 font-mono text-[11px] text-slate-300">
               {formatDateTime(fault.detectionTimestamp)}
@@ -96,7 +96,7 @@ export function FaultEvidenceViewer({
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 px-4 text-center">
                   <CameraIcon className="mb-1.5 h-8 w-8 text-slate-500/80" />
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                    Recorded Fault Clip â€¢ {fault.eventCategory}
+                    Recorded Fault Clip • {fault.eventCategory}
                   </p>
                   <p className="mt-0.5 font-mono text-[11px] text-slate-400">
                     {fault.evidenceVideoUrl || `archive://${fault.cameraId}/${fault.eventId}.mp4`}
@@ -158,7 +158,7 @@ export function FaultEvidenceViewer({
       <TabsContent value="snapshot" className="mt-3">
         <div className="overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-slate-950 text-white">
           <div className="flex items-center justify-between bg-black/80 px-3 py-2 text-xs">
-            <span className="font-semibold">{fault.cameraName} â€¢ Snapshot</span>
+            <span className="font-semibold">{fault.cameraName} • Snapshot</span>
           </div>
           <div className="relative aspect-video w-full bg-[radial-gradient(ellipse_at_center,_#1e293b_0%,_#090d16_100%)] flex items-center justify-center">
             {hasRealSnapshot ? (

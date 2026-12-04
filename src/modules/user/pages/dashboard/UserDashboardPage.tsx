@@ -209,7 +209,7 @@ export function UserDashboardPage() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-slate-900">{alert.title}</p>
                   <p className="truncate text-xs text-slate-500">
-                    {alert.cameraName} â€¢ {formatRelativeTime(alert.createdAt)}
+                    {alert.cameraName} • {formatRelativeTime(alert.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

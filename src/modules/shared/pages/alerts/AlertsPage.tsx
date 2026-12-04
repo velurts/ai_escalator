@@ -101,7 +101,7 @@ export function AlertsPage({
         <div>
           <p className="font-semibold text-slate-900">{a.title}</p>
           <p className="text-xs text-slate-500">
-            {a.eventId} â€¢ {a.siteName}
+            {a.eventId} • {a.siteName}
           </p>
         </div>
       ),
@@ -264,7 +264,7 @@ export function AlertsPage({
                     <div key={h.id} className="text-xs">
                       <p className="font-semibold text-slate-900">{h.action}</p>
                       <p className="text-slate-500">
-                        {h.performedBy} â€¢ {formatDateTime(h.timestamp)}
+                        {h.performedBy} • {formatDateTime(h.timestamp)}
                       </p>
                       {h.notes && <p className="mt-0.5 text-slate-700">{h.notes}</p>}
                     </div>

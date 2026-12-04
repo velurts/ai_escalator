@@ -36,7 +36,7 @@ export function SiteDetailsPage() {
     <div className="space-y-6">
       <PageHeader
         title={site.name}
-        description={`${site.organizationName} â€¢ ${site.city}, ${site.state}`}
+        description={`${site.organizationName} • ${site.city}, ${site.state}`}
         breadcrumbs={[
           { label: 'Dashboard', to: ROUTES.ADMIN.DASHBOARD },
           { label: 'Sites', to: ROUTES.ADMIN.SITES },

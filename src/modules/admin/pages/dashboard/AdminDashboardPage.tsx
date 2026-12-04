@@ -140,7 +140,7 @@ export function AdminDashboardPage() {
         <StatCard
           title="Total Cameras"
           value={cameras.length}
-          subtitle={`${assignedCameras} assigned â€¢ ${unassignedCameras} unassigned`}
+          subtitle={`${assignedCameras} assigned • ${unassignedCameras} unassigned`}
           icon={<Camera className="h-5 w-5" />}
           accentColor="primary"
           onClick={() => navigate(ROUTES.ADMIN.CAMERAS)}

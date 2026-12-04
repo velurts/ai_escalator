@@ -215,7 +215,7 @@ export function CameraDetailsPage({ isAdmin = true }: { isAdmin?: boolean }) {
         title={camera.name}
         description={
           camera.organizationId
-            ? `${camera.organizationName} â€¢ ${camera.siteName}`
+            ? `${camera.organizationName} • ${camera.siteName}`
             : 'Unassigned (General Camera)'
         }
         breadcrumbs={[
