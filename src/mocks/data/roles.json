@@ -1,0 +1,76 @@
+[
+  {
+    "id": "role-001",
+    "name": "Super Admin",
+    "description": "Full platform governance across all organizations, sites, cameras, users, and AI integration settings.",
+    "permissions": [
+      "organizations:manage",
+      "sites:manage",
+      "cameras:manage",
+      "users:manage",
+      "monitoring:view",
+      "faults:view",
+      "alerts:manage",
+      "analytics:view",
+      "reports:export",
+      "system:admin"
+    ],
+    "isSystemRole": true
+  },
+  {
+    "id": "role-002",
+    "name": "Admin",
+    "description": "Operational administrator for managing organizations, sites, cameras, users, and alert workflows.",
+    "permissions": [
+      "organizations:manage",
+      "sites:manage",
+      "cameras:manage",
+      "users:manage",
+      "monitoring:view",
+      "faults:view",
+      "alerts:manage",
+      "analytics:view",
+      "reports:export"
+    ],
+    "isSystemRole": true
+  },
+  {
+    "id": "role-003",
+    "name": "Customer Admin",
+    "description": "Organization-level customer administrator with access to assigned sites, cameras, alerts, and reports.",
+    "permissions": [
+      "cameras:view",
+      "monitoring:view",
+      "faults:view",
+      "alerts:manage",
+      "analytics:view",
+      "reports:export"
+    ],
+    "isSystemRole": true
+  },
+  {
+    "id": "role-004",
+    "name": "Site Manager",
+    "description": "Manages day-to-day live monitoring, fault triage, and alert resolution for assigned sites.",
+    "permissions": [
+      "cameras:view",
+      "monitoring:view",
+      "faults:view",
+      "alerts:manage",
+      "analytics:view"
+    ],
+    "isSystemRole": true
+  },
+  {
+    "id": "role-005",
+    "name": "Viewer",
+    "description": "Read-only access to assigned live camera feeds, fault logs, and analytics dashboards.",
+    "permissions": [
+      "cameras:view",
+      "monitoring:view",
+      "faults:view",
+      "analytics:view"
+    ],
+    "isSystemRole": true
+  }
+]
