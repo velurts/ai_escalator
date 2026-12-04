@@ -1,0 +1,29 @@
+{
+  "availabilitySummary": {
+    "averageUptimePercent": 96.4,
+    "totalOnlineHours": 3692,
+    "totalOfflineHours": 138,
+    "mttrMinutes": 14
+  },
+  "dailyStats": [
+    { "date": "2026-11-28", "label": "Nov 28", "faults": 8, "warnings": 5, "critical": 3, "onlineRate": 97.2 },
+    { "date": "2026-11-29", "label": "Nov 29", "faults": 6, "warnings": 4, "critical": 2, "onlineRate": 98.1 },
+    { "date": "2026-11-30", "label": "Nov 30", "faults": 11, "warnings": 7, "critical": 4, "onlineRate": 95.8 },
+    { "date": "2026-12-01", "label": "Dec 01", "faults": 9, "warnings": 6, "critical": 3, "onlineRate": 96.5 },
+    { "date": "2026-12-02", "label": "Dec 02", "faults": 7, "warnings": 5, "critical": 2, "onlineRate": 97.9 },
+    { "date": "2026-12-03", "label": "Dec 03", "faults": 12, "warnings": 8, "critical": 4, "onlineRate": 95.2 },
+    { "date": "2026-12-04", "label": "Dec 04", "faults": 10, "warnings": 5, "critical": 5, "onlineRate": 94.8 }
+  ],
+  "weeklyStats": [
+    { "date": "2026-11-09", "label": "Week 46", "faults": 42, "warnings": 28, "critical": 14, "onlineRate": 96.9 },
+    { "date": "2026-11-16", "label": "Week 47", "faults": 38, "warnings": 24, "critical": 14, "onlineRate": 97.4 },
+    { "date": "2026-11-23", "label": "Week 48", "faults": 51, "warnings": 33, "critical": 18, "onlineRate": 95.8 },
+    { "date": "2026-11-30", "label": "Week 49", "faults": 47, "warnings": 29, "critical": 18, "onlineRate": 96.4 }
+  ],
+  "monthlyStats": [
+    { "date": "2026-09-01", "label": "Sep 2026", "faults": 148, "warnings": 98, "critical": 50, "onlineRate": 95.9 },
+    { "date": "2026-10-01", "label": "Oct 2026", "faults": 164, "warnings": 110, "critical": 54, "onlineRate": 96.2 },
+    { "date": "2026-11-01", "label": "Nov 2026", "faults": 152, "warnings": 101, "critical": 51, "onlineRate": 96.8 },
+    { "date": "2026-12-01", "label": "Dec 2026", "faults": 63, "warnings": 40, "critical": 23, "onlineRate": 96.4 }
+  ]
+}

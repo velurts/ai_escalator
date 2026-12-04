@@ -1,0 +1,42 @@
+[
+  {
+    "id": "ai-svc-01",
+    "serviceName": "VisionStream Ingestion Gateway",
+    "provider": "R&D Edge Relay",
+    "status": "Healthy",
+    "latencyMs": 34,
+    "activeStreams": 13,
+    "lastHeartbeat": "2026-12-04T05:35:00Z",
+    "version": "v2.14.0"
+  },
+  {
+    "id": "ai-svc-02",
+    "serviceName": "Escalator & Lift Safety Inference",
+    "provider": "R&D AI Cluster",
+    "status": "Healthy",
+    "latencyMs": 82,
+    "activeStreams": 10,
+    "lastHeartbeat": "2026-12-04T05:34:58Z",
+    "version": "v3.4.2"
+  },
+  {
+    "id": "ai-svc-03",
+    "serviceName": "Mantrap Tailgating & Access Vision",
+    "provider": "R&D AI Cluster",
+    "status": "Healthy",
+    "latencyMs": 68,
+    "activeStreams": 3,
+    "lastHeartbeat": "2026-12-04T05:34:55Z",
+    "version": "v2.9.1"
+  },
+  {
+    "id": "ai-svc-04",
+    "serviceName": "Evidence Snapshot & Clip Archiver",
+    "provider": "Cloud Media Pipeline",
+    "status": "Degraded",
+    "latencyMs": 240,
+    "activeStreams": 13,
+    "lastHeartbeat": "2026-12-04T05:32:10Z",
+    "version": "v1.11.4"
+  }
+]

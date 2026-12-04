@@ -1,0 +1,57 @@
+[
+  {
+    "id": "aud-001",
+    "actorName": "Alex Mercer",
+    "actorRole": "Super Admin",
+    "action": "CAMERA_CREATED",
+    "resourceType": "Camera",
+    "resourceId": "cam-015",
+    "details": "Registered Freight Lift Bay-03 under Apex Vault Facility TX-1",
+    "ipAddress": "10.24.18.42",
+    "timestamp": "2026-12-04T05:12:00Z"
+  },
+  {
+    "id": "aud-002",
+    "actorName": "Sophia Alvarez",
+    "actorRole": "Admin",
+    "action": "ALERT_ASSIGNED",
+    "resourceType": "Alert",
+    "resourceId": "alr-2003",
+    "details": "Assigned Mantrap Tailgating alert to Liam O'Connor",
+    "ipAddress": "10.24.19.11",
+    "timestamp": "2026-12-04T04:20:00Z"
+  },
+  {
+    "id": "aud-003",
+    "actorName": "Marcus Chen",
+    "actorRole": "Customer Admin",
+    "action": "ALERT_ACKNOWLEDGED",
+    "resourceType": "Alert",
+    "resourceId": "alr-2002",
+    "details": "Acknowledged Passenger Fall Anomaly on Concourse Escalator Bank A-01",
+    "ipAddress": "172.16.44.9",
+    "timestamp": "2026-12-04T04:54:00Z"
+  },
+  {
+    "id": "aud-004",
+    "actorName": "Jordan Lee",
+    "actorRole": "Site Manager",
+    "action": "ALERT_RESOLVED",
+    "resourceType": "Alert",
+    "resourceId": "alr-2007",
+    "details": "Resolved Lift Door Dwell warning at East Wing Lift Lobby-03",
+    "ipAddress": "192.168.10.55",
+    "timestamp": "2026-12-04T03:58:00Z"
+  },
+  {
+    "id": "aud-005",
+    "actorName": "Alex Mercer",
+    "actorRole": "Super Admin",
+    "action": "ORGANIZATION_UPDATED",
+    "resourceType": "Organization",
+    "resourceId": "org-004",
+    "details": "Marked Horizon Healthcare Network as Inactive pending site audit",
+    "ipAddress": "10.24.18.42",
+    "timestamp": "2026-12-03T19:30:00Z"
+  }
+]

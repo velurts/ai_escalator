@@ -1,0 +1,138 @@
+[
+  {
+    "id": "usr-001",
+    "fullName": "Alex Mercer",
+    "username": "admin",
+    "password": "password123",
+    "phone": "+1 (415) 555-0100",
+    "organizationId": "org-001",
+    "assignedSiteIds": ["site-001", "site-002", "site-003", "site-004", "site-005", "site-006"],
+    "assignedCameraIds": [],
+    "role": "Super Admin",
+    "permissions": [
+      "organizations:manage",
+      "sites:manage",
+      "cameras:manage",
+      "users:manage",
+      "monitoring:view",
+      "faults:view",
+      "alerts:manage",
+      "analytics:view",
+      "reports:export",
+      "system:admin"
+    ],
+    "status": "Active",
+    "createdAt": "2025-08-01T08:00:00Z",
+    "lastLoginAt": "2026-12-04T05:10:00Z"
+  },
+  {
+    "id": "usr-002",
+    "fullName": "Sophia Alvarez",
+    "username": "sophia.alvarez",
+    "password": "password123",
+    "phone": "+1 (415) 555-0142",
+    "organizationId": "org-001",
+    "assignedSiteIds": ["site-001", "site-002", "site-003", "site-004", "site-005"],
+    "assignedCameraIds": [],
+    "role": "Admin",
+    "permissions": [
+      "organizations:manage",
+      "sites:manage",
+      "cameras:manage",
+      "users:manage",
+      "monitoring:view",
+      "faults:view",
+      "alerts:manage",
+      "analytics:view",
+      "reports:export"
+    ],
+    "status": "Active",
+    "createdAt": "2025-08-10T09:00:00Z",
+    "lastLoginAt": "2026-12-04T04:20:00Z"
+  },
+  {
+    "id": "usr-003",
+    "fullName": "Elena Vance",
+    "username": "customer",
+    "password": "password123",
+    "phone": "+1 (415) 890-2310",
+    "organizationId": "org-001",
+    "assignedSiteIds": ["site-001", "site-002"],
+    "assignedCameraIds": ["cam-001", "cam-002", "cam-003", "cam-004", "cam-005", "cam-006"],
+    "role": "Customer Admin",
+    "permissions": [
+      "cameras:view",
+      "monitoring:view",
+      "faults:view",
+      "alerts:manage",
+      "analytics:view",
+      "reports:export"
+    ],
+    "status": "Active",
+    "createdAt": "2025-08-15T10:30:00Z",
+    "lastLoginAt": "2026-12-04T05:00:00Z"
+  },
+  {
+    "id": "usr-004",
+    "fullName": "Jordan Lee",
+    "username": "jordan.lee",
+    "password": "password123",
+    "phone": "+1 (415) 890-4411",
+    "organizationId": "org-001",
+    "assignedSiteIds": ["site-001"],
+    "assignedCameraIds": ["cam-001", "cam-002", "cam-003", "cam-004"],
+    "role": "Site Manager",
+    "permissions": [
+      "cameras:view",
+      "monitoring:view",
+      "faults:view",
+      "alerts:manage",
+      "analytics:view"
+    ],
+    "status": "Active",
+    "createdAt": "2025-08-20T11:00:00Z",
+    "lastLoginAt": "2026-12-03T18:45:00Z"
+  },
+  {
+    "id": "usr-005",
+    "fullName": "Marcus Chen",
+    "username": "marcus.chen",
+    "password": "password123",
+    "phone": "+1 (212) 555-0194",
+    "organizationId": "org-002",
+    "assignedSiteIds": ["site-003", "site-004"],
+    "assignedCameraIds": ["cam-007", "cam-008", "cam-009", "cam-010", "cam-011", "cam-012"],
+    "role": "Customer Admin",
+    "permissions": [
+      "cameras:view",
+      "monitoring:view",
+      "faults:view",
+      "alerts:manage",
+      "analytics:view",
+      "reports:export"
+    ],
+    "status": "Active",
+    "createdAt": "2025-09-05T12:00:00Z",
+    "lastLoginAt": "2026-12-03T22:15:00Z"
+  },
+  {
+    "id": "usr-006",
+    "fullName": "Liam O'Connor",
+    "username": "liam.oconnor",
+    "password": "password123",
+    "phone": "+1 (512) 740-3301",
+    "organizationId": "org-003",
+    "assignedSiteIds": ["site-005"],
+    "assignedCameraIds": ["cam-013", "cam-014", "cam-015"],
+    "role": "Viewer",
+    "permissions": [
+      "cameras:view",
+      "monitoring:view",
+      "faults:view",
+      "analytics:view"
+    ],
+    "status": "Active",
+    "createdAt": "2025-10-25T14:00:00Z",
+    "lastLoginAt": "2026-12-02T16:30:00Z"
+  }
+]

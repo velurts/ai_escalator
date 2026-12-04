@@ -1,0 +1,38 @@
+[
+  {
+    "id": "not-001",
+    "title": "Critical Escalator Obstruction",
+    "message": "Atrium Escalator North-01 detected a stationary obstruction near upper comb plate.",
+    "severity": "Critical",
+    "read": false,
+    "createdAt": "2026-12-04T05:18:25Z",
+    "link": "/alerts"
+  },
+  {
+    "id": "not-002",
+    "title": "Camera Feed Offline",
+    "message": "Service Corridor Mantrap-04 lost video stream heartbeat.",
+    "severity": "Critical",
+    "read": false,
+    "createdAt": "2026-12-04T02:14:05Z",
+    "link": "/cameras"
+  },
+  {
+    "id": "not-003",
+    "title": "Mantrap Tailgating Alert",
+    "message": "Data Hall Mantrap Alpha-01 flagged simultaneous dual-occupancy entry.",
+    "severity": "Critical",
+    "read": true,
+    "createdAt": "2026-12-04T04:15:45Z",
+    "link": "/alerts"
+  },
+  {
+    "id": "not-004",
+    "title": "Lift Door Dwell Warning",
+    "message": "East Wing Lift Lobby-03 door held open beyond 45 seconds.",
+    "severity": "Warning",
+    "read": true,
+    "createdAt": "2026-12-04T03:48:15Z",
+    "link": "/faults"
+  }
+]

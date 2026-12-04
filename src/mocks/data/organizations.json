@@ -1,0 +1,46 @@
+[
+  {
+    "id": "org-001",
+    "name": "MetroPlex Retail Group",
+    "logoUrl": "",
+    "contactPerson": "Elena Vance",
+    "email": "elena.vance@metroplexretail.com",
+    "phone": "+1 (415) 890-2310",
+    "address": "450 Market Street, Suite 1200, San Francisco, CA 94105",
+    "status": "Active",
+    "createdAt": "2025-08-14T09:30:00Z"
+  },
+  {
+    "id": "org-002",
+    "name": "Skyline Transit Authority",
+    "logoUrl": "",
+    "contactPerson": "Marcus Chen",
+    "email": "m.chen@skylinetransit.org",
+    "phone": "+1 (212) 555-0194",
+    "address": "120 Broadway, Floor 18, New York, NY 10271",
+    "status": "Active",
+    "createdAt": "2025-09-02T11:15:00Z"
+  },
+  {
+    "id": "org-003",
+    "name": "Apex Logistics & Data",
+    "logoUrl": "",
+    "contactPerson": "Priya Nair",
+    "email": "priya.nair@apexdata.io",
+    "phone": "+1 (512) 740-8821",
+    "address": "800 Congress Ave, Austin, TX 78701",
+    "status": "Active",
+    "createdAt": "2025-10-19T14:45:00Z"
+  },
+  {
+    "id": "org-004",
+    "name": "Horizon Healthcare Network",
+    "logoUrl": "",
+    "contactPerson": "David Kowalski",
+    "email": "dkowalski@horizonhealth.org",
+    "phone": "+1 (312) 440-9120",
+    "address": "233 S Wacker Dr, Chicago, IL 60606",
+    "status": "Inactive",
+    "createdAt": "2025-11-05T08:00:00Z"
+  }
+]

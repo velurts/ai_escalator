@@ -1,0 +1,199 @@
+import { useState } from 'react';
+import { ChevronDown, ChevronRight, LogOut, ShieldCheck, X } from 'lucide-react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import type { NavGroupItem } from '@/constants/navigation';
+import { ROUTES } from '@/config/routes';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { clearSession } from '@/store/slices/authSlice';
+import { setMobileMenuOpen } from '@/store/slices/uiSlice';
+import { cn } from '@/utils/cn';
+
+interface AppSidebarProps {
+  items: NavGroupItem[];
+  panelLabel: string;
+}
+
+export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed);
+  const mobileOpen = useAppSelector((s) => s.ui.mobileMenuOpen);
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const item of items) {
+      if (item.children?.some((c) => location.pathname.startsWith(c.to))) {
+        initial[item.id] = true;
+      }
+    }
+    return initial;
+  });
+
+  const toggleGroup = (id: string) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleLogout = () => {
+    dispatch(clearSession());
+    dispatch(setMobileMenuOpen(false));
+    navigate(ROUTES.LOGIN);
+  };
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col bg-[#123B32] text-slate-100">
+      {/* Brand Header */}
+      <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+        <div className="flex items-center gap-2.5 overflow-hidden">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[#16A36A] text-white shadow-xs">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold tracking-tight text-white">VisionGuard AI</p>
+              <p className="truncate text-[11px] font-medium text-emerald-200/80">{panelLabel}</p>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => dispatch(setMobileMenuOpen(false))}
+          className="rounded p-1 text-slate-300 hover:bg-white/10 lg:hidden cursor-pointer"
+          aria-label="Close navigation"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Navigation Links */}
+      <nav className="flex-1 space-y-1 overflow-y-auto px-2.5 py-4">
+        {items.map((item) => {
+          const Icon = item.icon;
+          if (!item.children) {
+            return (
+              <NavLink
+                key={item.id}
+                to={item.to ?? '#'}
+                onClick={() => dispatch(setMobileMenuOpen(false))}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 rounded-[8px] px-3 py-2 text-xs font-medium transition-colors',
+                    isActive
+                      ? 'bg-[#16A36A] text-white shadow-xs'
+                      : 'text-slate-200/90 hover:bg-white/10 hover:text-white',
+                    collapsed && 'justify-center px-2'
+                  )
+                }
+                title={collapsed ? item.label : undefined}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </NavLink>
+            );
+          }
+
+          const isGroupActive = item.children.some((c) => location.pathname === c.to);
+          const isOpen = openGroups[item.id] ?? isGroupActive;
+
+          return (
+            <div key={item.id} className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (collapsed && item.children?.[0]) {
+                    navigate(item.children[0].to);
+                  } else {
+                    toggleGroup(item.id);
+                  }
+                }}
+                className={cn(
+                  'flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-xs font-medium transition-colors cursor-pointer',
+                  isGroupActive
+                    ? 'bg-[#1A5246] text-white'
+                    : 'text-slate-200/90 hover:bg-white/10 hover:text-white',
+                  collapsed && 'justify-center px-2'
+                )}
+                title={collapsed ? item.label : undefined}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </div>
+                {!collapsed &&
+                  (isOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                  ))}
+              </button>
+
+              {!collapsed && isOpen && (
+                <div className="ml-4 space-y-0.5 border-l border-white/15 pl-3 py-0.5">
+                  {item.children.map((sub) => (
+                    <NavLink
+                      key={sub.to}
+                      to={sub.to}
+                      end
+                      onClick={() => dispatch(setMobileMenuOpen(false))}
+                      className={({ isActive }) =>
+                        cn(
+                          'block rounded-[6px] px-2.5 py-1.5 text-xs transition-colors',
+                          isActive
+                            ? 'bg-[#16A36A] font-semibold text-white'
+                            : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                        )
+                      }
+                    >
+                      {sub.label}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Logout Footer */}
+      <div className="border-t border-white/10 p-3">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-[8px] px-3 py-2 text-xs font-medium text-red-200 hover:bg-red-500/20 hover:text-white transition-colors cursor-pointer',
+            collapsed && 'justify-center px-2'
+          )}
+          title="Logout"
+        >
+          <LogOut className="h-4 w-4 shrink-0" />
+          {!collapsed && <span>Logout</span>}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Sidebar */}
+      <aside
+        className={cn(
+          'hidden lg:block shrink-0 transition-all duration-200',
+          collapsed ? 'w-[72px]' : 'w-[260px]'
+        )}
+      >
+        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-slate-900/50"
+            onClick={() => dispatch(setMobileMenuOpen(false))}
+          />
+          <div className="relative z-10 w-[260px] max-w-[85vw] h-full">{sidebarContent}</div>
+        </div>
+      )}
+    </>
+  );
+}
