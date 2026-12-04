@@ -13,6 +13,7 @@ import type {
   CameraStatus,
   DetectionEvent,
   Fault,
+  EquipmentType,
   ListQueryParams,
   LiveStreamInfo,
   LoginCredentials,
@@ -23,25 +24,41 @@ import type {
   Site,
   User,
   UserDashboardData,
-} from '@/types';
+} from '@/modules/shared/types';
+
+function inferEquipmentType(nameOrLocation: string): EquipmentType {
+  return nameOrLocation.toLowerCase().includes('escalator') ? 'ESCALATOR' : 'LIFT';
+}
 
 function enrichSite(site: Site): Site {
   const org = mockStore.organizations.find((o) => o.id === site.organizationId);
   const camCount = mockStore.cameras.filter((c) => c.siteId === site.id).length;
   return {
     ...site,
+    equipmentTypes: site.equipmentTypes?.length ? site.equipmentTypes : ['LIFT', 'ESCALATOR'],
     organizationName: org?.name ?? 'Unknown Organization',
     cameraCount: camCount,
   };
 }
 
-function enrichCamera(camera: Camera): Camera {
-  const org = mockStore.organizations.find((o) => o.id === camera.organizationId);
-  const site = mockStore.sites.find((s) => s.id === camera.siteId);
+function enrichCamera(camera: Camera, idx = 0): Camera {
+  const org = camera.organizationId
+    ? mockStore.organizations.find((o) => o.id === camera.organizationId)
+    : undefined;
+  const site = camera.siteId ? mockStore.sites.find((s) => s.id === camera.siteId) : undefined;
+  const isRunning = camera.connectionStatus === 'Online' && idx % 4 !== 2;
+  const equipmentUsageMinutes =
+    camera.equipmentUsageMinutes ??
+    (camera.connectionStatus === 'Online' ? (isRunning ? 740 + idx * 25 : 310 + idx * 15) : 120);
+  const equipmentIdleMinutes = camera.equipmentIdleMinutes ?? 1440 - equipmentUsageMinutes;
   return {
     ...camera,
-    organizationName: org?.name ?? 'Unknown Organization',
-    siteName: site?.name ?? 'Unknown Site',
+    equipmentType: camera.equipmentType ?? inferEquipmentType(`${camera.name} ${camera.location}`),
+    operationalState: camera.operationalState ?? (isRunning ? 'Running' : 'Idle'),
+    equipmentUsageMinutes,
+    equipmentIdleMinutes,
+    organizationName: camera.organizationId ? (org?.name ?? 'Unknown Organization') : 'Unassigned',
+    siteName: site?.name ?? 'Unassigned',
   };
 }
 
@@ -149,6 +166,10 @@ export const mockHandlers = {
     if (params?.status && params.status !== 'ALL') {
       list = list.filter((s) => s.status === params.status);
     }
+    if (params?.equipmentType && params.equipmentType !== 'ALL') {
+      const eq = params.equipmentType;
+      list = list.filter((s) => s.equipmentTypes.includes(eq));
+    }
     list = applySearchFilter(list, params?.search, ['name', 'city', 'state', 'contactPerson', 'organizationName']);
     list = applySorting(list, params?.sortBy ?? 'createdAt', params?.sortOrder ?? 'desc');
     return paginate(list, params);
@@ -191,13 +212,20 @@ export const mockHandlers = {
     await simulateLatency();
     let list = mockStore.cameras.map(enrichCamera);
     if (params?.organizationId && params.organizationId !== 'ALL') {
-      list = list.filter((c) => c.organizationId === params.organizationId);
+      if (params.organizationId === 'UNASSIGNED') {
+        list = list.filter((c) => !c.organizationId);
+      } else {
+        list = list.filter((c) => c.organizationId === params.organizationId);
+      }
     }
     if (params?.siteId && params.siteId !== 'ALL') {
       list = list.filter((c) => c.siteId === params.siteId);
     }
     if (params?.status && params.status !== 'ALL') {
       list = list.filter((c) => c.connectionStatus === params.status);
+    }
+    if (params?.equipmentType && params.equipmentType !== 'ALL') {
+      list = list.filter((c) => c.equipmentType === params.equipmentType);
     }
     list = applySearchFilter(list, params?.search, [
       'name',
@@ -261,19 +289,38 @@ export const mockHandlers = {
     await simulateLatency(100);
     let cams = mockStore.cameras;
     if (params?.organizationId && params.organizationId !== 'ALL') {
-      cams = cams.filter((c) => c.organizationId === params.organizationId);
+      if (params.organizationId === 'UNASSIGNED') {
+        cams = cams.filter((c) => !c.organizationId);
+      } else {
+        cams = cams.filter((c) => c.organizationId === params.organizationId);
+      }
     }
     if (params?.siteId && params.siteId !== 'ALL') {
       cams = cams.filter((c) => c.siteId === params.siteId);
     }
-    return cams.map((c) => {
+    if (params?.equipmentType && params.equipmentType !== 'ALL') {
+      cams = cams.filter(
+        (c) =>
+          (c.equipmentType ?? inferEquipmentType(`${c.name} ${c.location}`)) ===
+          params.equipmentType
+      );
+    }
+    return cams.map((c, idx) => {
       const site = mockStore.sites.find((s) => s.id === c.siteId);
+      const eqType = c.equipmentType ?? inferEquipmentType(`${c.name} ${c.location}`);
+      const isRunning = c.connectionStatus === 'Online' && idx % 4 !== 2;
+      const usageTimeMinutes = c.connectionStatus === 'Online' ? (isRunning ? 740 + idx * 25 : 310 + idx * 15) : 120;
+      const noUsageTimeMinutes = 1440 - usageTimeMinutes;
       return {
         cameraId: c.id,
         cameraName: c.name,
         siteName: site?.name ?? 'Unknown Site',
+        equipmentType: eqType,
         connectionStatus: c.connectionStatus,
         aiProcessingStatus: c.aiProcessingStatus,
+        operationalState: isRunning ? 'Running' : 'Idle',
+        usageTimeMinutes,
+        noUsageTimeMinutes,
         uptimePercent: c.connectionStatus === 'Online' ? 99.2 : c.connectionStatus === 'Connecting' ? 84.5 : 41.0,
         fps: c.connectionStatus === 'Online' ? 30 : 0,
         latencyMs: c.connectionStatus === 'Online' ? 42 : undefined,
@@ -314,7 +361,11 @@ export const mockHandlers = {
   // FAULTS
   async listFaults(params?: ListQueryParams): Promise<PaginatedResponse<Fault>> {
     await simulateLatency();
-    let list = [...mockStore.faults];
+    let list = mockStore.faults.map((f) => {
+      const cam = mockStore.cameras.find((c) => c.id === f.cameraId);
+      const eqType = f.equipmentType ?? cam?.equipmentType ?? inferEquipmentType(`${f.cameraName} ${f.eventName}`);
+      return { ...f, equipmentType: eqType };
+    });
     if (params?.organizationId && params.organizationId !== 'ALL') {
       list = list.filter((f) => f.organizationId === params.organizationId);
     }
@@ -323,6 +374,9 @@ export const mockHandlers = {
     }
     if (params?.cameraId && params.cameraId !== 'ALL') {
       list = list.filter((f) => f.cameraId === params.cameraId);
+    }
+    if (params?.equipmentType && params.equipmentType !== 'ALL') {
+      list = list.filter((f) => f.equipmentType === params.equipmentType);
     }
     if (params?.severity && params.severity !== 'ALL') {
       list = list.filter((f) => f.severity === params.severity);
@@ -546,6 +600,8 @@ export const mockHandlers = {
         totalOrganizations: mockStore.organizations.length,
         totalSites: mockStore.sites.length,
         totalCameras: cams.length,
+        totalLifts: cams.filter((c) => c.equipmentType === 'LIFT').length,
+        totalEscalators: cams.filter((c) => c.equipmentType === 'ESCALATOR').length,
         onlineCameras: online,
         offlineCameras: offline,
         connectingCameras: connecting,
@@ -588,7 +644,7 @@ export const mockHandlers = {
       sites = sites.filter((s) => s.organizationId === organizationId);
     }
     if (assignedSiteIds && assignedSiteIds.length > 0) {
-      cams = cams.filter((c) => assignedSiteIds.includes(c.siteId));
+      cams = cams.filter((c) => (c.siteId ? assignedSiteIds.includes(c.siteId) : false));
       faults = faults.filter((f) => assignedSiteIds.includes(f.siteId));
       alerts = alerts.filter((a) => assignedSiteIds.includes(a.siteId));
       sites = sites.filter((s) => assignedSiteIds.includes(s.id));
@@ -644,13 +700,19 @@ export const mockHandlers = {
       faults = faults.filter((f) => f.siteId === params.siteId);
     }
 
-    const cameraEventCounts = cams.map((c) => {
+    const cameraEventCounts = cams.map((c, idx) => {
       const camFaults = faults.filter((f) => f.cameraId === c.id);
+      const isRunning = c.connectionStatus === 'Online' && idx % 4 !== 2;
+      const runningTimeMinutes =
+        c.connectionStatus === 'Online' ? (isRunning ? 740 + idx * 25 : 310 + idx * 15) : 120;
+      const idleTimeMinutes = 1440 - runningTimeMinutes;
       return {
         cameraId: c.id,
         cameraName: c.name,
         siteName: c.siteName ?? '',
         totalEvents: camFaults.length,
+        runningTimeMinutes,
+        idleTimeMinutes,
         criticalCount: camFaults.filter((f) => f.severity === 'Critical').length,
         warningCount: camFaults.filter((f) => f.severity === 'Warning').length,
       };

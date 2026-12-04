@@ -23,7 +23,7 @@ import type {
   Role,
   Site,
   User,
-} from '@/types';
+} from '@/modules/shared/types';
 
 function clone<T>(data: T): T {
   return JSON.parse(JSON.stringify(data)) as T;

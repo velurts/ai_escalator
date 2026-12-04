@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
-import { useAuth } from '@/hooks/useAuth';
-import { usePermissions } from '@/hooks/usePermissions';
-import { useAppDispatch } from '@/store/hooks';
-import { clearSession } from '@/store/slices/authSlice';
-import type { UserRoleName } from '@/types';
+import { useAuth } from '@/modules/shared/hooks/useAuth';
+import { usePermissions } from '@/modules/shared/hooks/usePermissions';
+import { useAppDispatch } from '@/redux/hooks';
+import { clearSession } from '@/redux/slices/authSlice';
+import type { UserRoleName } from '@/modules/shared/types';
 
 interface ProtectedRouteProps {
   allowedRoles?: UserRoleName[];
@@ -17,26 +17,15 @@ export function ProtectedRoute({ allowedRoles, requiredPermissions }: ProtectedR
   const dispatch = useAppDispatch();
   const { isAuthenticated, user, expiresAt } = useAuth();
   const { hasRole, hasAllPermissions } = usePermissions();
-  const [isExpired, setIsExpired] = useState(false);
 
   useEffect(() => {
     if (!expiresAt) return;
-    const expiryMs = new Date(expiresAt).getTime();
-    if (expiryMs <= Date.now()) {
-      setIsExpired(true);
-      dispatch(clearSession());
-      return;
-    }
+    const delay = new Date(expiresAt).getTime() - Date.now();
     const timer = setTimeout(() => {
-      setIsExpired(true);
       dispatch(clearSession());
-    }, expiryMs - Date.now());
+    }, Math.max(0, delay));
     return () => clearTimeout(timer);
   }, [expiresAt, dispatch]);
-
-  if (isExpired) {
-    return <Navigate to={ROUTES.UNAUTHORIZED} replace />;
-  }
 
   if (!isAuthenticated || !user) {
     return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;

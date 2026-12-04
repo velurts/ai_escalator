@@ -10,6 +10,7 @@
     "contactPerson": "Jordan Lee",
     "contactNumber": "+1 (415) 890-4411",
     "cameraCount": 4,
+    "equipmentTypes": ["LIFT", "ESCALATOR"],
     "status": "Active",
     "createdAt": "2025-08-18T10:00:00Z"
   },
@@ -24,6 +25,7 @@
     "contactPerson": "Hannah Brooks",
     "contactNumber": "+1 (408) 622-1190",
     "cameraCount": 2,
+    "equipmentTypes": ["LIFT", "ESCALATOR"],
     "status": "Active",
     "createdAt": "2025-08-25T13:20:00Z"
   },
@@ -35,9 +37,10 @@
     "city": "New York",
     "state": "NY",
     "country": "USA",
-    "contactPerson": "carlos.rivera@skylinetransit.org",
+    "contactPerson": "Carlos Rivera",
     "contactNumber": "+1 (212) 555-0244",
     "cameraCount": 4,
+    "equipmentTypes": ["LIFT", "ESCALATOR"],
     "status": "Active",
     "createdAt": "2025-09-10T09:00:00Z"
   },
@@ -52,6 +55,7 @@
     "contactPerson": "Sonia Patel",
     "contactNumber": "+1 (212) 555-0812",
     "cameraCount": 2,
+    "equipmentTypes": ["ESCALATOR"],
     "status": "Active",
     "createdAt": "2025-09-22T15:10:00Z"
   },
@@ -66,6 +70,7 @@
     "contactPerson": "Liam O'Connor",
     "contactNumber": "+1 (512) 740-3301",
     "cameraCount": 3,
+    "equipmentTypes": ["LIFT"],
     "status": "Active",
     "createdAt": "2025-10-24T11:30:00Z"
   },
@@ -80,6 +85,7 @@
     "contactPerson": "Rachel Kim",
     "contactNumber": "+1 (312) 440-7710",
     "cameraCount": 1,
+    "equipmentTypes": ["LIFT"],
     "status": "Inactive",
     "createdAt": "2025-11-10T10:00:00Z"
   }

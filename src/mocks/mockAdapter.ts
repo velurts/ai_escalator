@@ -1,4 +1,4 @@
-import type { ListQueryParams, PaginatedResponse } from '@/types';
+import type { ListQueryParams, PaginatedResponse } from '@/modules/shared/types';
 
 export async function simulateLatency(ms = 140): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));

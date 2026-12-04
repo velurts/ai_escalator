@@ -1,0 +1,96 @@
+/* oxlint-disable react/only-export-components */
+import { lazy } from 'react';
+import { Navigate, Route } from 'react-router-dom';
+import { ROUTES } from '@/config/routes';
+import { UserLayout } from '@/modules/shared/layouts/UserLayout';
+import { ProtectedRoute } from '@/routes/ProtectedRoute';
+
+const UserDashboardPage = lazy(() =>
+  import('@/modules/user/pages/dashboard/UserDashboardPage').then((m) => ({
+    default: m.UserDashboardPage,
+  }))
+);
+const UserSettingsPage = lazy(() =>
+  import('@/modules/user/pages/profile/UserSettingsPage').then((m) => ({
+    default: m.UserSettingsPage,
+  }))
+);
+const LiveMonitoringPage = lazy(() =>
+  import('@/modules/shared/pages/monitoring/LiveMonitoringPage').then((m) => ({
+    default: m.LiveMonitoringPage,
+  }))
+);
+const CamerasPage = lazy(() =>
+  import('@/modules/shared/pages/cameras/CamerasPage').then((m) => ({ default: m.CamerasPage }))
+);
+const CameraDetailsPage = lazy(() =>
+  import('@/modules/shared/pages/cameras/CameraDetailsPage').then((m) => ({
+    default: m.CameraDetailsPage,
+  }))
+);
+const FaultsPage = lazy(() =>
+  import('@/modules/shared/pages/faults/FaultsPage').then((m) => ({ default: m.FaultsPage }))
+);
+const AlertsPage = lazy(() =>
+  import('@/modules/shared/pages/alerts/AlertsPage').then((m) => ({ default: m.AlertsPage }))
+);
+const ReportsPage = lazy(() =>
+  import('@/modules/shared/pages/reports/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+);
+
+export const userRoutes = (
+  <Route element={<ProtectedRoute allowedRoles={['Customer Admin', 'Site Manager', 'Viewer']} />}>
+    <Route element={<UserLayout />}>
+      <Route path={ROUTES.USER.ROOT} element={<Navigate to={ROUTES.USER.DASHBOARD} replace />} />
+      <Route path={ROUTES.USER.DASHBOARD} element={<UserDashboardPage />} />
+      <Route
+        path={ROUTES.USER.MONITORING}
+        element={
+          <LiveMonitoringPage
+            key="usr-mon-all"
+            isAdmin={false}
+            defaultLayout="4"
+            defaultEquipmentType="ALL"
+          />
+        }
+      />
+      <Route
+        path={ROUTES.USER.MONITORING_LIFT}
+        element={
+          <LiveMonitoringPage
+            key="usr-mon-lift"
+            isAdmin={false}
+            defaultLayout="4"
+            defaultEquipmentType="LIFT"
+          />
+        }
+      />
+      <Route
+        path={ROUTES.USER.MONITORING_ESCALATOR}
+        element={
+          <LiveMonitoringPage
+            key="usr-mon-esc"
+            isAdmin={false}
+            defaultLayout="4"
+            defaultEquipmentType="ESCALATOR"
+          />
+        }
+      />
+      <Route
+        path={ROUTES.USER.CAMERAS}
+        element={<CamerasPage key="usr-cameras" panelMode="user" />}
+      />
+      <Route path={ROUTES.USER.CAMERA_DETAILS()} element={<CameraDetailsPage isAdmin={false} />} />
+      <Route
+        path={ROUTES.USER.FAULTS}
+        element={<FaultsPage isAdmin={false} title="Fault Monitoring" />}
+      />
+      <Route path={ROUTES.USER.ALERTS} element={<AlertsPage isAdmin={false} title="Alerts" />} />
+      <Route
+        path={ROUTES.USER.REPORTS}
+        element={<ReportsPage isAdmin={false} defaultTab="camera-status" title="Reports" />}
+      />
+      <Route path={ROUTES.USER.PROFILE} element={<UserSettingsPage />} />
+    </Route>
+  </Route>
+);

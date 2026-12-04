@@ -3,12 +3,12 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { ErrorBoundary } from '@/components/common/ErrorBoundary';
-import { queryClient } from '@/queries/queryClient';
+import { ErrorBoundary } from '@/modules/shared/components/common/ErrorBoundary';
+import { queryClient } from '@/modules/shared/queries/queryClient';
 import { AppRouter } from '@/routes/AppRouter';
-import { registerApiAuthHandlers } from '@/services/apiClient';
-import { store } from '@/store';
-import { clearSession } from '@/store/slices/authSlice';
+import { registerApiAuthHandlers } from '@/modules/shared/services/apiClient';
+import { store } from '@/redux/store';
+import { clearSession } from '@/redux/slices/authSlice';
 
 function AppBootstrapper() {
   useEffect(() => {

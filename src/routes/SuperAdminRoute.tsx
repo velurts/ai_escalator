@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { ROUTES } from '@/config/routes';
-import { useAppSelector } from '@/store/hooks';
+import { useAppSelector } from '@/redux/hooks';
 
 interface SuperAdminRouteProps {
   strict?: boolean;

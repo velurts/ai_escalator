@@ -1,5 +1,83 @@
 [
   {
+    "id": "alr-2009",
+    "faultId": "flt-1013",
+    "eventId": "EVT-20261204-013",
+    "title": "Warning: Escalator Maintenance Activity — Atrium South-02",
+    "cameraId": "cam-002",
+    "cameraName": "Atrium Escalator South-02",
+    "organizationId": "org-001",
+    "organizationName": "MetroPlex Retail Group",
+    "siteId": "site-001",
+    "siteName": "MetroPlex Central Mall",
+    "severity": "Warning",
+    "status": "New",
+    "createdAt": "2026-12-04T05:25:05Z",
+    "updatedAt": "2026-12-04T05:25:05Z",
+    "history": [
+      {
+        "id": "ah-15",
+        "action": "Alert Created",
+        "performedBy": "AI Detection Engine",
+        "timestamp": "2026-12-04T05:25:05Z",
+        "notes": "Maintenance activity detected on Escalator South-02",
+        "toStatus": "New"
+      }
+    ]
+  },
+  {
+    "id": "alr-2010",
+    "faultId": "flt-1014",
+    "eventId": "EVT-20261204-014",
+    "title": "Warning: Lift Inside Sound Anomaly — East Wing Lift-03",
+    "cameraId": "cam-003",
+    "cameraName": "East Wing Lift Lobby-03",
+    "organizationId": "org-001",
+    "organizationName": "MetroPlex Retail Group",
+    "siteId": "site-001",
+    "siteName": "MetroPlex Central Mall",
+    "severity": "Warning",
+    "status": "New",
+    "createdAt": "2026-12-04T05:10:05Z",
+    "updatedAt": "2026-12-04T05:10:05Z",
+    "history": [
+      {
+        "id": "ah-16",
+        "action": "Alert Created",
+        "performedBy": "AI Detection Engine",
+        "timestamp": "2026-12-04T05:10:05Z",
+        "notes": "Acoustic stress alert inside Lift Bank B",
+        "toStatus": "New"
+      }
+    ]
+  },
+  {
+    "id": "alr-2011",
+    "faultId": "flt-1015",
+    "eventId": "EVT-20261204-015",
+    "title": "Critical: Lift Light Mount Stress — Concourse Lift-03",
+    "cameraId": "cam-009",
+    "cameraName": "Concourse Accessible Lift-03",
+    "organizationId": "org-002",
+    "organizationName": "Skyline Transit Authority",
+    "siteId": "site-003",
+    "siteName": "Grand Concourse Terminal",
+    "severity": "Critical",
+    "status": "New",
+    "createdAt": "2026-12-04T05:02:05Z",
+    "updatedAt": "2026-12-04T05:02:05Z",
+    "history": [
+      {
+        "id": "ah-17",
+        "action": "Alert Created",
+        "performedBy": "AI Detection Engine",
+        "timestamp": "2026-12-04T05:02:05Z",
+        "notes": "Light mount vibration and flicker stress detected",
+        "toStatus": "New"
+      }
+    ]
+  },
+  {
     "id": "alr-2001",
     "faultId": "flt-1001",
     "eventId": "EVT-20261204-001",
