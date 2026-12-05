@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { env } from '@/config/env';
 import { ROUTES } from '@/config/routes';
 import { authService } from '@/modules/shared/services/authService';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
@@ -29,13 +28,12 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      username: 'admin',
-      password: 'password123',
+      username: '',
+      password: '',
     },
   });
 
@@ -60,12 +58,6 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const quickLogin = (username: string) => {
-    setValue('username', username);
-    setValue('password', 'password123');
-    void performLogin({ username, password: 'password123' });
   };
 
   const inputClass =
@@ -206,31 +198,6 @@ export function LoginPage() {
                 {submitting ? 'Logging in...' : 'Log in'}
               </button>
             </form>
-
-            {env.dataMode === 'mock' && (
-              <div className="mt-7 border-t border-emerald-200/70 pt-5">
-                <p className="mb-2.5 text-center text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  Quick Demo Access · {env.dataMode.toUpperCase()}
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { label: 'Super Admin', user: 'admin' },
-                    { label: 'Admin', user: 'sophia.alvarez' },
-                    { label: 'User', user: 'customer' },
-                  ].map((d) => (
-                    <button
-                      key={d.user}
-                      type="button"
-                      onClick={() => quickLogin(d.user)}
-                      disabled={submitting}
-                      className="h-9 rounded-lg border border-emerald-200 bg-white text-xs font-semibold text-[#123B32] shadow-2xs transition hover:border-[#16A36A] hover:bg-emerald-50 disabled:opacity-60 cursor-pointer"
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>

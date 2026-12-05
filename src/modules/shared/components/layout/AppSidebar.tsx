@@ -4,6 +4,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { NavGroupItem } from '@/modules/shared/constants/navigation';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { ROUTES } from '@/config/routes';
+import { authService } from '@/modules/shared/services/authService';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
 import { setMobileMenuOpen } from '@/redux/slices/uiSlice';
@@ -39,6 +40,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
   };
 
   const handleLogout = () => {
+    void authService.logout().catch(() => undefined);
     dispatch(clearSession());
     dispatch(setMobileMenuOpen(false));
     navigate(ROUTES.LOGIN);
