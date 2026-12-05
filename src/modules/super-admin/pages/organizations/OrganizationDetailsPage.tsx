@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, Camera, MapPin, Plus, Users } from 'lucide-react';
+import { ArrowLeft, Camera, MapPin, Plus, ShieldCheck, Users } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -226,21 +226,32 @@ export function OrganizationDetailsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Assigned Sites"
-          value={sites.length}
+          title="Total Places"
+          value={org.totalPlaces ?? sites.length}
           icon={<MapPin className="h-5 w-5" />}
           accentColor="accent"
         />
         <StatCard
-          title="Cameras"
-          value={cameras.length}
-          subtitle={`${onlineCount} online`}
+          title="Total Users"
+          value={org.totalUsers ?? users.length}
+          icon={<Users className="h-5 w-5" />}
+          accentColor="primary"
+        />
+        <StatCard
+          title="Total Admins"
+          value={org.totalAdmins ?? 0}
+          icon={<ShieldCheck className="h-5 w-5" />}
+          accentColor="primary"
+        />
+        <StatCard
+          title="Active Devices"
+          value={org.activeDevices ?? onlineCount}
+          subtitle={`${cameras.length} total`}
           icon={<Camera className="h-5 w-5" />}
           accentColor="secondary"
         />
-        <StatCard title="Users" value={users.length} icon={<Users className="h-5 w-5" />} accentColor="primary" />
       </div>
 
       <Card>

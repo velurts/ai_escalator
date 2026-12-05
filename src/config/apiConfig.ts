@@ -17,11 +17,12 @@ export const API_CONFIG = {
       refreshToken: '/api/auth/refresh',
     },
     ORGANIZATIONS: {
-      list: '/organizations', // pending backend confirmation
-      details: (id: string) => `/organizations/${id}`,
-      create: '/organizations',
-      update: (id: string) => `/organizations/${id}`,
-      delete: (id: string) => `/organizations/${id}`,
+      list: '/api/organizations',
+      details: (id: string) => `/api/organizations/${id}`,
+      create: '/api/organizations',
+      update: (id: string) => `/api/organizations/${id}`,
+      updateStatus: (id: string) => `/api/organizations/${id}/status`,
+      delete: (id: string) => `/api/organizations/${id}`,
     },
     SITES: {
       list: '/sites', // pending backend confirmation

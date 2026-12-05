@@ -58,6 +58,11 @@ export interface Organization {
   phone: string;
   address: string;
   status: EntityStatus;
+  isActive?: boolean;
+  totalPlaces?: number;
+  totalUsers?: number;
+  totalAdmins?: number;
+  activeDevices?: number;
   createdAt: string;
 }
 

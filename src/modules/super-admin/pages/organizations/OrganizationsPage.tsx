@@ -28,16 +28,18 @@ import {
   useDeleteOrganization,
   useOrganizations,
   useUpdateOrganization,
+  useUpdateOrganizationStatus,
 } from '@/modules/super-admin/queries/organizationQueries';
+import { useDebounce } from '@/modules/shared/hooks/useDebounce';
 import type { EntityStatus, EquipmentType, Organization } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
 import { formatDate } from '@/modules/shared/utils/formatters';
 
 const orgSchema = z.object({
-  name: z.string().min(2, 'Organization name is required'),
-  contactPerson: z.string().min(2, 'Contact person is required'),
-  phone: z.string().min(6, 'Phone number is required'),
-  address: z.string().min(5, 'Address is required'),
+  name: z.string().trim().min(2, 'Organization name is required'),
+  contactPerson: z.string(),
+  phone: z.string(),
+  address: z.string(),
   status: z.enum(['Active', 'Inactive']),
 });
 
@@ -46,6 +48,7 @@ type OrgFormValues = z.infer<typeof orgSchema>;
 export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?: boolean }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 350);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState('createdAt');
@@ -60,14 +63,14 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
 
   const { data, isLoading, isError, error, refetch } = useOrganizations({
     page,
-    pageSize: 8,
-    search,
+    pageSize: 10,
+    search: debouncedSearch,
     status: statusFilter,
     sortBy,
     sortOrder,
   });
 
-  const { data: allOrgsSummary } = useOrganizations({ pageSize: 100 });
+  const { data: allOrgsSummary } = useOrganizations({ page: 1, pageSize: 100, status: 'all' });
   const { data: allSitesData } = useSites({ pageSize: 500 });
   const { data: allCamerasData } = useCameras({ pageSize: 500 });
 
@@ -96,6 +99,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
 
   const createOrg = useCreateOrganization();
   const updateOrg = useUpdateOrganization();
+  const updateOrgStatus = useUpdateOrganizationStatus();
   const deleteOrg = useDeleteOrganization();
 
   const {
@@ -145,7 +149,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       return;
     }
     try {
-      await createOrg.mutateAsync(values);
+      await createOrg.mutateAsync({ name: values.name });
       setFormOpen(false);
       setSuccessInfo({
         title: 'Organization Created',
@@ -159,7 +163,10 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   const confirmEdit = async () => {
     if (!editingOrg || !pendingEditValues) return;
     try {
-      await updateOrg.mutateAsync({ id: editingOrg.id, payload: pendingEditValues });
+      await updateOrg.mutateAsync({
+        id: editingOrg.id,
+        payload: { name: pendingEditValues.name },
+      });
       setPendingEditValues(null);
       setFormOpen(false);
       setSuccessInfo({
@@ -173,9 +180,10 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
 
   const confirmToggleStatus = async () => {
     if (!togglingOrg) return;
-    const nextStatus: EntityStatus = togglingOrg.status === 'Active' ? 'Inactive' : 'Active';
+    const nextIsActive = togglingOrg.status !== 'Active';
+    const nextStatus: EntityStatus = nextIsActive ? 'Active' : 'Inactive';
     try {
-      await updateOrg.mutateAsync({ id: togglingOrg.id, payload: { status: nextStatus } });
+      await updateOrgStatus.mutateAsync({ id: togglingOrg.id, isActive: nextIsActive });
       const orgName = togglingOrg.name;
       setTogglingOrg(null);
       setSuccessInfo({
@@ -365,8 +373,8 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
           }}
           allLabel="All Statuses"
           options={[
-            { label: 'Active', value: 'Active' },
-            { label: 'Inactive', value: 'Inactive' },
+            { label: 'Active', value: 'active' },
+            { label: 'Inactive', value: 'inactive' },
           ]}
           className="w-full sm:w-44"
         />
@@ -384,10 +392,13 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         sortOrder={sortOrder}
         onSort={handleSort}
         page={data?.page ?? page}
-        pageSize={data?.pageSize ?? 8}
+        pageSize={data?.pageSize ?? 10}
         total={data?.total ?? 0}
         totalPages={data?.totalPages ?? 1}
         onPageChange={setPage}
+        emptyTitle={
+          debouncedSearch ? 'No organizations match your search' : 'No organizations found'
+        }
         onRowClick={(o) => navigate(ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS(o.id))}
       />
 
@@ -479,7 +490,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         } "${togglingOrg?.name}"?`}
         confirmLabel={togglingOrg?.status === 'Active' ? 'Deactivate' : 'Activate'}
         variant="warning"
-        isLoading={updateOrg.isPending}
+        isLoading={updateOrgStatus.isPending}
         onConfirm={confirmToggleStatus}
       />
 
