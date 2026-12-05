@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Edit, Eye, Plus, Power, Trash2 } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -14,11 +14,14 @@ import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog'
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
+import { LocationPickerInput } from '@/modules/shared/components/common/LocationPickerInput';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
+import { useAuth } from '@/modules/shared/hooks/useAuth';
+import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import { useCreateSite, useDeleteSite, useSites, useUpdateSite } from '@/modules/admin/queries/siteQueries';
 import { useAppSelector } from '@/redux/hooks';
 import type { EntityStatus, EquipmentType, Site } from '@/modules/shared/types';
@@ -40,6 +43,7 @@ function fromEquipmentOption(option: 'LIFT' | 'ESCALATOR' | 'BOTH'): EquipmentTy
 
 const siteSchema = z.object({
   name: z.string().min(2, 'Site name is required'),
+  organizationId: z.string().optional(),
   equipmentTypeOption: z.enum(['LIFT', 'ESCALATOR', 'BOTH'], {
     message: 'Equipment type is required',
   }),
@@ -65,11 +69,20 @@ export function SitesPage({
 }) {
   const navigate = useNavigate();
   const user = useAppSelector((s) => s.auth.user);
+  const { isSuperAdmin } = useAuth();
   const adminOrgId = user?.organizationId ?? '';
   const [search, setSearch] = useState('');
+  const [orgFilter, setOrgFilter] = useState('ALL');
   const [equipmentFilter, setEquipmentFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
+
+  const { data: orgsData } = useOrganizations({ pageSize: 100 });
+  const orgs = orgsData?.items ?? [];
+  const defaultOrgId = orgs[0]?.id ?? '';
+
+  const dashboardRoute = ROUTES.SUPER_ADMIN.DASHBOARD;
+  const siteDetailsRoute = (siteId: string) => ROUTES.SUPER_ADMIN.SITE_DETAILS(siteId);
 
   const [formOpen, setFormOpen] = useState(defaultOpenAdd);
   const [editingSite, setEditingSite] = useState<Site | null>(null);
@@ -84,7 +97,7 @@ export function SitesPage({
     page,
     pageSize: 8,
     search,
-    organizationId: adminOrgId,
+    organizationId: isSuperAdmin ? orgFilter : adminOrgId,
     equipmentType: equipmentFilter as 'ALL' | 'LIFT' | 'ESCALATOR',
     status: statusFilter,
   });
@@ -94,14 +107,17 @@ export function SitesPage({
   const deleteSite = useDeleteSite();
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<SiteFormValues>({
     resolver: zodResolver(siteSchema),
     defaultValues: {
       name: '',
+      organizationId: '',
       equipmentTypeOption: 'BOTH',
       address: '',
       city: '',
@@ -117,6 +133,7 @@ export function SitesPage({
     setEditingSite(null);
     reset({
       name: '',
+      organizationId: defaultOrgId,
       equipmentTypeOption: 'BOTH',
       address: '',
       city: '',
@@ -127,7 +144,7 @@ export function SitesPage({
       status: 'Active',
     });
     setFormOpen(true);
-  }, [reset]);
+  }, [reset, defaultOrgId]);
 
   useEffect(() => {
     if (openAddSignal > 0) {
@@ -142,6 +159,7 @@ export function SitesPage({
     setEditingSite(site);
     reset({
       name: site.name,
+      organizationId: site.organizationId,
       equipmentTypeOption: toEquipmentOption(site.equipmentTypes),
       address: site.address,
       city: site.city,
@@ -155,10 +173,15 @@ export function SitesPage({
   };
 
   const onSubmit = async (values: SiteFormValues) => {
-    const { equipmentTypeOption, ...rest } = values;
+    const { equipmentTypeOption, organizationId: formOrgId, ...rest } = values;
+    const resolvedOrgId = isSuperAdmin ? formOrgId || orgs[0]?.id || '' : adminOrgId;
+    if (!resolvedOrgId) {
+      toast.error('Please select an organization.');
+      return;
+    }
     const payload = {
       ...rest,
-      organizationId: adminOrgId,
+      organizationId: resolvedOrgId,
       equipmentTypes: fromEquipmentOption(equipmentTypeOption),
     };
     if (editingSite) {
@@ -255,7 +278,7 @@ export function SitesPage({
       header: 'Actions',
       render: (s) => (
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="icon" onClick={() => navigate(ROUTES.ADMIN.SITE_DETAILS(s.id))}>
+          <Button variant="ghost" size="icon" onClick={() => navigate(siteDetailsRoute(s.id))}>
             <Eye className="h-4 w-4" />
           </Button>
           <Button variant="ghost" size="icon" onClick={() => openEditModal(s)}>
@@ -283,7 +306,7 @@ export function SitesPage({
         <PageHeader
           title="Site Management"
           description="Manage physical sites, malls, transit hubs, and facilities assigned to organizations."
-          breadcrumbs={[{ label: 'Dashboard', to: ROUTES.ADMIN.DASHBOARD }, { label: 'Sites' }]}
+          breadcrumbs={[{ label: 'Dashboard', to: dashboardRoute }, { label: 'Sites' }]}
           actions={
             <Button onClick={openCreateModal}>
               <Plus className="h-4 w-4" />
@@ -304,6 +327,18 @@ export function SitesPage({
           className="w-full sm:max-w-sm"
         />
         <div className="flex flex-wrap items-center gap-2">
+          {isSuperAdmin && (
+            <FilterDropdown
+              value={orgFilter}
+              onChange={(v) => {
+                setOrgFilter(v);
+                setPage(1);
+              }}
+              allLabel="All Organizations"
+              options={orgs.map((o) => ({ label: o.name, value: o.id }))}
+              className="w-48"
+            />
+          )}
           <FilterDropdown
             value={equipmentFilter}
             onChange={(v) => {
@@ -346,7 +381,7 @@ export function SitesPage({
         total={data?.total ?? 0}
         totalPages={data?.totalPages ?? 1}
         onPageChange={setPage}
-        onRowClick={(s) => navigate(ROUTES.ADMIN.SITE_DETAILS(s.id))}
+        onRowClick={(s) => navigate(siteDetailsRoute(s.id))}
       />
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
@@ -355,6 +390,15 @@ export function SitesPage({
             <DialogTitle>{editingSite ? 'Edit Site' : 'Add Site'}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+            {isSuperAdmin && (
+              <div className="space-y-1.5">
+                <Label>Organization</Label>
+                <Select
+                  options={orgs.map((o) => ({ label: o.name, value: o.id }))}
+                  {...register('organizationId')}
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label>Site Name</Label>
               <Input {...register('name')} />
@@ -378,7 +422,21 @@ export function SitesPage({
 
             <div className="space-y-1.5">
               <Label>Address</Label>
-              <Input {...register('address')} />
+              <Controller
+                control={control}
+                name="address"
+                render={({ field }) => (
+                  <LocationPickerInput
+                    value={field.value}
+                    onChange={field.onChange}
+                    onSelectDetails={(d) => {
+                      if (d.city) setValue('city', d.city);
+                      if (d.state) setValue('state', d.state);
+                      if (d.country) setValue('country', d.country);
+                    }}
+                  />
+                )}
+              />
             </div>
 
             <div className="grid grid-cols-3 gap-2">

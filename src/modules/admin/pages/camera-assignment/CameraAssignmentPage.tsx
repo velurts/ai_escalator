@@ -2,66 +2,111 @@ import { useState } from 'react';
 import { GitBranch } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/modules/shared/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/modules/shared/components/ui/card';
-import { Input } from '@/modules/shared/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/modules/shared/components/ui/dialog';
 import { Label } from '@/modules/shared/components/ui/label';
 import { Select } from '@/modules/shared/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/modules/shared/components/ui/tabs';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
+import { LocationPickerInput } from '@/modules/shared/components/common/LocationPickerInput';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
+import { useAuth } from '@/modules/shared/hooks/useAuth';
 import { useCameras, useUpdateCamera } from '@/modules/shared/queries/cameraQueries';
+import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import { useSites } from '@/modules/admin/queries/siteQueries';
-import { useAppSelector } from '@/redux/hooks';
 import type { Camera } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
 
 export function CameraAssignmentPage() {
-  const user = useAppSelector((s) => s.auth.user);
-  const orgId = user?.organizationId ?? '';
+  const { isSuperAdmin } = useAuth();
 
-  const { data: camerasData, isLoading } = useCameras({ organizationId: orgId, pageSize: 100 });
-  const { data: sitesData } = useSites({ organizationId: orgId, pageSize: 100 });
+  const { data: camerasData, isLoading } = useCameras({ pageSize: 100 });
+  const { data: orgsData } = useOrganizations({ pageSize: 100 });
+  const { data: sitesData } = useSites({ pageSize: 200 });
   const updateCamera = useUpdateCamera();
 
   const cameras = camerasData?.items ?? [];
+  const orgs = orgsData?.items ?? [];
   const sites = sitesData?.items ?? [];
 
   const [filterTab, setFilterTab] = useState<'all' | 'assigned' | 'unassigned'>('all');
-  const [selectedCameraId, setSelectedCameraId] = useState('');
-  const [siteId, setSiteId] = useState('');
+  const [assigningCam, setAssigningCam] = useState<Camera | null>(null);
+  const [selectedOrgId, setSelectedOrgId] = useState('');
+  const [selectedSiteId, setSelectedSiteId] = useState('');
   const [location, setLocation] = useState('');
   const [confirmAssignOpen, setConfirmAssignOpen] = useState(false);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
-  const activeCam = cameras.find((c) => c.id === selectedCameraId) ?? cameras[0];
-  const compatibleSites = activeCam
-    ? sites.filter((s) =>
-        activeCam.equipmentType ? s.equipmentTypes.includes(activeCam.equipmentType) : true
-      )
-    : sites;
+  const openAssignModal = (cam: Camera) => {
+    const initialOrgId = cam.organizationId || orgs[0]?.id || '';
+    const compatibleForOrg = sites.filter(
+      (s) =>
+        s.organizationId === initialOrgId &&
+        (cam.equipmentType ? s.equipmentTypes.includes(cam.equipmentType) : true)
+    );
+    const initialSiteId =
+      cam.siteId && compatibleForOrg.some((s) => s.id === cam.siteId)
+        ? cam.siteId
+        : compatibleForOrg[0]?.id ?? '';
 
-  const effectiveSiteId = siteId || activeCam?.siteId || compatibleSites[0]?.id || '';
-  const effectiveLocation = location || activeCam?.location || '';
+    setAssigningCam(cam);
+    setSelectedOrgId(initialOrgId);
+    setSelectedSiteId(initialSiteId);
+    setLocation(cam.location ?? '');
+  };
 
-  const handleRequestAssign = () => {
-    if (!activeCam) return;
-    if (!effectiveSiteId) {
-      toast.error('No compatible site is available for this camera equipment type.');
+  const compatibleSites = assigningCam
+    ? sites.filter((s) => {
+        const matchesOrg = !selectedOrgId || s.organizationId === selectedOrgId;
+        const matchesEq = assigningCam.equipmentType
+          ? s.equipmentTypes.includes(assigningCam.equipmentType)
+          : true;
+        return matchesOrg && matchesEq;
+      })
+    : [];
+
+  const handleOrgChange = (nextOrgId: string) => {
+    setSelectedOrgId(nextOrgId);
+    if (!assigningCam) {
+      setSelectedSiteId('');
       return;
     }
-    const targetSite = sites.find((s) => s.id === effectiveSiteId);
+    const nextCompatible = sites.filter(
+      (s) =>
+        s.organizationId === nextOrgId &&
+        (assigningCam.equipmentType ? s.equipmentTypes.includes(assigningCam.equipmentType) : true)
+    );
+    setSelectedSiteId(nextCompatible[0]?.id ?? '');
+  };
+
+  const handleRequestAssign = () => {
+    if (!assigningCam) return;
+    if (!selectedOrgId) {
+      toast.error('Please select an organization.');
+      return;
+    }
+    if (!selectedSiteId) {
+      toast.error('No compatible site is available for this organization and equipment type.');
+      return;
+    }
+    const targetSite = sites.find((s) => s.id === selectedSiteId);
     if (
       targetSite &&
-      activeCam.equipmentType &&
-      !targetSite.equipmentTypes.includes(activeCam.equipmentType)
+      assigningCam.equipmentType &&
+      !targetSite.equipmentTypes.includes(assigningCam.equipmentType)
     ) {
       toast.error(
-        `Cannot assign ${activeCam.equipmentType} camera to a site configured only for ${targetSite.equipmentTypes.join(', ')}.`
+        `Cannot assign ${assigningCam.equipmentType} camera to a site configured only for ${targetSite.equipmentTypes.join(', ')}.`
       );
       return;
     }
@@ -69,22 +114,24 @@ export function CameraAssignmentPage() {
   };
 
   const handleAssign = async () => {
-    if (!activeCam || !effectiveSiteId) return;
-    const targetSite = sites.find((s) => s.id === effectiveSiteId);
+    if (!assigningCam || !selectedSiteId) return;
+    const targetSite = sites.find((s) => s.id === selectedSiteId);
+    const targetOrg = orgs.find((o) => o.id === (targetSite?.organizationId ?? selectedOrgId));
     try {
       await updateCamera.mutateAsync({
-        id: activeCam.id,
+        id: assigningCam.id,
         payload: {
-          siteId: effectiveSiteId,
-          location: effectiveLocation,
+          organizationId: targetSite?.organizationId ?? selectedOrgId,
+          siteId: selectedSiteId,
+          location: location.trim() || assigningCam.location,
         },
       });
+      const camName = assigningCam.name;
       setConfirmAssignOpen(false);
-      setSiteId('');
-      setLocation('');
+      setAssigningCam(null);
       setSuccessInfo({
         title: 'Camera Assigned',
-        message: `"${activeCam.name}" has been assigned to ${targetSite?.name ?? 'the selected site'}.`,
+        message: `"${camName}" has been assigned to ${targetOrg?.name ?? 'organization'} • ${targetSite?.name ?? 'selected site'}.`,
       });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to update camera assignment.'));
@@ -115,16 +162,18 @@ export function CameraAssignmentPage() {
     },
     {
       key: 'siteName',
-      header: 'Assigned Site',
+      header: 'Organization & Site',
       render: (c) =>
         c.siteId ? (
           <div>
-            <p className="text-xs font-medium text-slate-800">{c.siteName}</p>
-            <p className="text-xs text-slate-500 truncate max-w-[200px]">{c.location}</p>
+            <p className="text-xs font-medium text-slate-800">
+              {c.organizationName} • {c.siteName}
+            </p>
+            <p className="text-xs text-slate-500 truncate max-w-[220px]">{c.location}</p>
           </div>
         ) : (
           <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 border border-amber-200">
-            Unassigned
+            {c.organizationId ? `${c.organizationName} • Unassigned` : 'Unassigned'}
           </span>
         ),
     },
@@ -141,11 +190,7 @@ export function CameraAssignmentPage() {
           size="sm"
           variant="outline"
           className="h-7 text-xs"
-          onClick={() => {
-            setSelectedCameraId(c.id);
-            setSiteId('');
-            setLocation('');
-          }}
+          onClick={() => openAssignModal(c)}
         >
           <GitBranch className="h-3.5 w-3.5" />
           {c.siteId ? 'Reassign' : 'Assign'}
@@ -158,74 +203,16 @@ export function CameraAssignmentPage() {
     <div className="space-y-6">
       <PageHeader
         title="Camera Assignment"
-        description="Assign your organization's cameras to compatible Lift or Escalator sites."
+        description="Assign or reassign cameras to an organization and a compatible Lift or Escalator site."
         breadcrumbs={[
-          { label: 'Dashboard', to: ROUTES.ADMIN.DASHBOARD },
+          { label: 'Dashboard', to: isSuperAdmin ? ROUTES.SUPER_ADMIN.DASHBOARD : ROUTES.ADMIN.DASHBOARD },
           { label: 'Camera Assignment' },
         ]}
       />
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Assign / Reassign Camera to Site</CardTitle>
-          {activeCam && <EquipmentBadge equipmentType={activeCam.equipmentType} />}
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label>Organization Camera</Label>
-              <Select
-                value={activeCam?.id ?? ''}
-                onChange={(e) => {
-                  setSelectedCameraId(e.target.value);
-                  setSiteId('');
-                  setLocation('');
-                }}
-                options={cameras.map((c) => ({
-                  label: `${c.name} (${c.siteId ? c.siteName : 'Unassigned'})`,
-                  value: c.id,
-                }))}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Compatible Site</Label>
-              <Select
-                value={effectiveSiteId}
-                onChange={(e) => setSiteId(e.target.value)}
-                options={
-                  compatibleSites.length
-                    ? compatibleSites.map((s) => ({
-                        label: `${s.name} (${s.equipmentTypes.join(' & ')})`,
-                        value: s.id,
-                      }))
-                    : [{ label: 'No compatible site found', value: '' }]
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Monitoring Location</Label>
-              <Input
-                value={effectiveLocation}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g. Level 1 Atrium Escalator"
-              />
-            </div>
-          </div>
-
-          <Button
-            onClick={handleRequestAssign}
-            disabled={updateCamera.isPending || !activeCam || !compatibleSites.length}
-          >
-            {updateCamera.isPending ? 'Saving...' : 'Save Site Assignment'}
-          </Button>
-        </CardContent>
-      </Card>
-
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">Organization Cameras</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900">Cameras</h2>
           <Tabs
             value={filterTab}
             onValueChange={(v) => setFilterTab(v as 'all' | 'assigned' | 'unassigned')}
@@ -251,13 +238,82 @@ export function CameraAssignmentPage() {
         />
       </div>
 
+      {/* Assign / Reassign Popup Modal */}
+      <Dialog
+        open={Boolean(assigningCam)}
+        onOpenChange={(open) => !open && setAssigningCam(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader className="flex-row items-center justify-between space-y-0 pr-6">
+            <DialogTitle>{assigningCam?.siteId ? 'Reassign Camera' : 'Assign Camera'}</DialogTitle>
+            {assigningCam && <EquipmentBadge equipmentType={assigningCam.equipmentType} />}
+          </DialogHeader>
+
+          {assigningCam && (
+            <div className="space-y-4">
+              <div className="rounded-[8px] border border-[#E2E8F0] bg-slate-50 px-3 py-2.5">
+                <p className="text-sm font-semibold text-slate-900">{assigningCam.name}</p>
+                <p className="text-xs text-slate-500">{assigningCam.referenceId}</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Select Organization</Label>
+                <Select
+                  value={selectedOrgId}
+                  onChange={(e) => handleOrgChange(e.target.value)}
+                  options={orgs.map((o) => ({ label: o.name, value: o.id }))}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Select Site</Label>
+                <Select
+                  value={selectedSiteId}
+                  onChange={(e) => setSelectedSiteId(e.target.value)}
+                  options={
+                    compatibleSites.length
+                      ? compatibleSites.map((s) => ({
+                          label: `${s.name} (${s.equipmentTypes.join(' & ')})`,
+                          value: s.id,
+                        }))
+                      : [{ label: 'No compatible site in this organization', value: '' }]
+                  }
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Monitoring Location</Label>
+                <LocationPickerInput
+                  value={location}
+                  onChange={setLocation}
+                  placeholder="e.g. North Atrium Level 2"
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setAssigningCam(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleRequestAssign}
+              disabled={updateCamera.isPending || !selectedSiteId}
+            >
+              {updateCamera.isPending ? 'Assigning...' : 'Assign Camera'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDialog
         open={confirmAssignOpen}
         onOpenChange={setConfirmAssignOpen}
         title="Confirm Site Assignment"
-        description={`Are you sure you want to assign "${activeCam?.name}" to "${
-          sites.find((s) => s.id === effectiveSiteId)?.name ?? 'this site'
-        }"?`}
+        description={`Are you sure you want to assign "${assigningCam?.name}" to "${
+          orgs.find((o) => o.id === selectedOrgId)?.name ?? 'organization'
+        } • ${sites.find((s) => s.id === selectedSiteId)?.name ?? 'selected site'}"?`}
         confirmLabel="Confirm Assignment"
         variant="warning"
         isLoading={updateCamera.isPending}

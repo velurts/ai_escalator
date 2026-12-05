@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Camera as CameraIcon, CheckCircle2, CircleDashed, Edit, Eye, Plus, Power, Trash2 } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog'
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
+import { LocationPickerInput } from '@/modules/shared/components/common/LocationPickerInput';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
@@ -55,9 +56,11 @@ export type CameraPanelMode = 'super-admin' | 'admin' | 'user';
 export function CamerasPage({
   panelMode = 'admin',
   defaultOpenAdd = false,
+  embedded = false,
 }: {
   panelMode?: CameraPanelMode;
   defaultOpenAdd?: boolean;
+  embedded?: boolean;
 }) {
   const navigate = useNavigate();
   const user = useAppSelector((s) => s.auth.user);
@@ -120,6 +123,7 @@ export function CamerasPage({
   const deleteCamera = useDeleteCamera();
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -476,28 +480,30 @@ export function CamerasPage({
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Camera Management"
-        description={
-          isSuperAdmin
-            ? 'Register CCTV cameras generally or assign them directly to organizations.'
-            : isAdmin
-            ? 'View cameras assigned to your organization and monitor their operational status.'
-            : 'View cameras assigned to your permitted sites.'
-        }
-        breadcrumbs={[
-          { label: 'Dashboard', to: getDashboardRoute() },
-          { label: 'Cameras' },
-        ]}
-        actions={
-          isSuperAdmin && activeTab === 'all' ? (
-            <Button onClick={openCreateModal}>
-              <Plus className="h-4 w-4" />
-              Register Camera
-            </Button>
-          ) : undefined
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          title="Camera Management"
+          description={
+            isSuperAdmin
+              ? 'Register CCTV cameras generally or assign them directly to organizations.'
+              : isAdmin
+              ? 'View cameras assigned to your organization and monitor their operational status.'
+              : 'View cameras assigned to your permitted sites.'
+          }
+          breadcrumbs={[
+            { label: 'Dashboard', to: getDashboardRoute() },
+            { label: 'Cameras' },
+          ]}
+          actions={
+            isSuperAdmin && activeTab === 'all' ? (
+              <Button onClick={openCreateModal}>
+                <Plus className="h-4 w-4" />
+                Register Camera
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
 
       {(isSuperAdmin || isAdmin) && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -538,7 +544,7 @@ export function CamerasPage({
         </div>
       )}
 
-      {isSuperAdmin || isAdmin ? (
+      {!embedded && (isSuperAdmin || isAdmin) ? (
         <Tabs
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as 'all' | 'status')}
@@ -608,8 +614,14 @@ export function CamerasPage({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Location Notes</Label>
-                    <Input {...register('location')} />
+                    <Label>Location (Map / Notes)</Label>
+                    <Controller
+                      control={control}
+                      name="location"
+                      render={({ field }) => (
+                        <LocationPickerInput value={field.value} onChange={field.onChange} />
+                      )}
+                    />
                     {errors.location && <p className="text-xs text-red-600">{errors.location.message}</p>}
                   </div>
                   <div className="space-y-1.5">

@@ -1,5 +1,6 @@
-import { Activity, Camera, GitBranch, MapPin, Users, Wifi, WifiOff } from 'lucide-react';
+import { Activity, Camera, Eye, GitBranch, MapPin, Users, Wifi, WifiOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { Button } from '@/modules/shared/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/modules/shared/components/ui/tabs';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
@@ -16,8 +17,9 @@ import { useOrganization } from '@/modules/super-admin/queries/organizationQueri
 import { useSites } from '@/modules/admin/queries/siteQueries';
 import { useUsers } from '@/modules/shared/queries/userQueries';
 import { useAppSelector } from '@/redux/hooks';
-import type { EquipmentTypeFilter, Site } from '@/modules/shared/types';
+import type { Camera as CameraItem, EquipmentTypeFilter, Site } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
+import { formatDuration } from '@/modules/shared/utils/formatters';
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
@@ -99,6 +101,76 @@ export function AdminDashboardPage() {
     },
   ];
 
+  const cameraColumns: ColumnDef<CameraItem>[] = [
+    {
+      key: 'name',
+      header: 'Camera',
+      render: (c) => (
+        <div className="min-w-[180px]">
+          <p className="font-semibold text-slate-900 whitespace-nowrap">{c.name}</p>
+          <p className="text-xs text-slate-500 whitespace-nowrap">{c.referenceId}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'siteName',
+      header: 'Site & Location',
+      render: (c) => (
+        <div>
+          <p className="text-xs font-medium text-slate-800 whitespace-nowrap">{c.siteName}</p>
+          <p className="text-xs text-slate-500 max-w-[200px] truncate">{c.location}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'equipmentType',
+      header: 'Equipment',
+      render: (c) => <EquipmentBadge equipmentType={c.equipmentType} />,
+    },
+    {
+      key: 'operationalState',
+      header: 'Operation',
+      render: (c) => <StatusBadge status={c.operationalState ?? 'Idle'} />,
+    },
+    {
+      key: 'equipmentUsageMinutes',
+      header: 'Usage / Idle Time',
+      render: (c) => (
+        <div className="text-xs whitespace-nowrap">
+          <p className="font-medium text-emerald-700">
+            Run: {formatDuration((c.equipmentUsageMinutes ?? 0) * 60)}
+          </p>
+          <p className="text-slate-500">
+            Idle: {formatDuration((c.equipmentIdleMinutes ?? 0) * 60)}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'connectionStatus',
+      header: 'Connection',
+      render: (c) => <StatusBadge status={c.connectionStatus} />,
+    },
+    {
+      key: 'actions',
+      header: 'Action',
+      render: (c) => (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(ROUTES.ADMIN.CAMERA_DETAILS(c.id));
+          }}
+        >
+          <Eye className="h-3.5 w-3.5" />
+          View
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -135,7 +207,6 @@ export function AdminDashboardPage() {
           subtitle={`${sites.filter((s) => s.status === 'Active').length} active sites`}
           icon={<MapPin className="h-5 w-5" />}
           accentColor="accent"
-          onClick={() => navigate(ROUTES.ADMIN.SITES)}
         />
         <StatCard
           title="Total Cameras"
@@ -151,7 +222,7 @@ export function AdminDashboardPage() {
           subtitle="Ready for site assignment"
           icon={<GitBranch className="h-5 w-5" />}
           accentColor="warning"
-          onClick={() => navigate(ROUTES.ADMIN.CAMERA_ASSIGNMENT)}
+          onClick={() => navigate(ROUTES.ADMIN.CAMERAS)}
         />
         <StatCard
           title="Total Users"
@@ -198,7 +269,29 @@ export function AdminDashboardPage() {
           data={sites}
           columns={siteColumns}
           keyExtractor={(s) => s.id}
-          onRowClick={(s) => navigate(ROUTES.ADMIN.SITE_DETAILS(s.id))}
+        />
+      </div>
+
+      {/* Camera View List */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900">
+            Camera View List ({cameras.length})
+          </h2>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate(ROUTES.ADMIN.CAMERAS)}
+          >
+            View All Cameras
+          </Button>
+        </div>
+        <DataTable
+          data={cameras}
+          columns={cameraColumns}
+          keyExtractor={(c) => c.id}
+          onRowClick={(c) => navigate(ROUTES.ADMIN.CAMERA_DETAILS(c.id))}
+          emptyTitle="No cameras found for the selected filter"
         />
       </div>
     </div>

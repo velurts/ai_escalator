@@ -28,6 +28,7 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -37,22 +38,40 @@ export function LoginPage() {
     },
   });
 
+  const completeLogin = (session: Awaited<ReturnType<typeof authService.login>>) => {
+    dispatch(setSession(session));
+    toast.success(`Welcome back, ${session.user.fullName}`);
+
+    const role = session.user.role;
+    const target =
+      role === 'Super Admin'
+        ? ROUTES.SUPER_ADMIN.DASHBOARD
+        : role === 'Admin'
+        ? ROUTES.ADMIN.DASHBOARD
+        : ROUTES.USER.DASHBOARD;
+
+    navigate(target, { replace: true });
+  };
+
   const performLogin = async (values: LoginFormValues) => {
     setSubmitting(true);
     try {
       const session = await authService.login(values);
-      dispatch(setSession(session));
-      toast.success(`Welcome back, ${session.user.fullName}`);
+      completeLogin(session);
+    } catch (err) {
+      toast.error(getReadableErrorMessage(err, 'Unable to sign in.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-      const role = session.user.role;
-      const target =
-        role === 'Super Admin'
-          ? ROUTES.SUPER_ADMIN.DASHBOARD
-          : role === 'Admin'
-          ? ROUTES.ADMIN.DASHBOARD
-          : ROUTES.USER.DASHBOARD;
-
-      navigate(target, { replace: true });
+  const quickDemoLogin = async (username: string) => {
+    setValue('username', username);
+    setValue('password', 'password123');
+    setSubmitting(true);
+    try {
+      const session = await authService.demoLogin(username);
+      completeLogin(session);
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to sign in.'));
     } finally {
@@ -198,6 +217,29 @@ export function LoginPage() {
                 {submitting ? 'Logging in...' : 'Log in'}
               </button>
             </form>
+
+            <div className="mt-7 border-t border-emerald-200/70 pt-5">
+              <p className="mb-2.5 text-center text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                Quick Demo Login (Mock Data)
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: 'Super Admin', user: 'admin' },
+                  { label: 'Admin', user: 'sophia.alvarez' },
+                  { label: 'User', user: 'customer' },
+                ].map((d) => (
+                  <button
+                    key={d.user}
+                    type="button"
+                    onClick={() => void quickDemoLogin(d.user)}
+                    disabled={submitting}
+                    className="h-9 rounded-lg border border-emerald-200 bg-white text-xs font-semibold text-[#123B32] shadow-2xs transition hover:border-[#16A36A] hover:bg-emerald-50 disabled:opacity-60 cursor-pointer"
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>
