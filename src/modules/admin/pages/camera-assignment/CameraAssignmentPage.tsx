@@ -7,10 +7,12 @@ import { Input } from '@/modules/shared/components/ui/input';
 import { Label } from '@/modules/shared/components/ui/label';
 import { Select } from '@/modules/shared/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/modules/shared/components/ui/tabs';
+import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
+import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import { useCameras, useUpdateCamera } from '@/modules/shared/queries/cameraQueries';
 import { useSites } from '@/modules/admin/queries/siteQueries';
@@ -33,6 +35,8 @@ export function CameraAssignmentPage() {
   const [selectedCameraId, setSelectedCameraId] = useState('');
   const [siteId, setSiteId] = useState('');
   const [location, setLocation] = useState('');
+  const [confirmAssignOpen, setConfirmAssignOpen] = useState(false);
+  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const activeCam = cameras.find((c) => c.id === selectedCameraId) ?? cameras[0];
   const compatibleSites = activeCam
@@ -44,7 +48,7 @@ export function CameraAssignmentPage() {
   const effectiveSiteId = siteId || activeCam?.siteId || compatibleSites[0]?.id || '';
   const effectiveLocation = location || activeCam?.location || '';
 
-  const handleAssign = async () => {
+  const handleRequestAssign = () => {
     if (!activeCam) return;
     if (!effectiveSiteId) {
       toast.error('No compatible site is available for this camera equipment type.');
@@ -61,7 +65,12 @@ export function CameraAssignmentPage() {
       );
       return;
     }
+    setConfirmAssignOpen(true);
+  };
 
+  const handleAssign = async () => {
+    if (!activeCam || !effectiveSiteId) return;
+    const targetSite = sites.find((s) => s.id === effectiveSiteId);
     try {
       await updateCamera.mutateAsync({
         id: activeCam.id,
@@ -70,9 +79,13 @@ export function CameraAssignmentPage() {
           location: effectiveLocation,
         },
       });
-      toast.success(`Assigned "${activeCam.name}" to ${targetSite?.name ?? 'site'}.`);
+      setConfirmAssignOpen(false);
       setSiteId('');
       setLocation('');
+      setSuccessInfo({
+        title: 'Camera Assigned',
+        message: `"${activeCam.name}" has been assigned to ${targetSite?.name ?? 'the selected site'}.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to update camera assignment.'));
     }
@@ -202,7 +215,7 @@ export function CameraAssignmentPage() {
           </div>
 
           <Button
-            onClick={handleAssign}
+            onClick={handleRequestAssign}
             disabled={updateCamera.isPending || !activeCam || !compatibleSites.length}
           >
             {updateCamera.isPending ? 'Saving...' : 'Save Site Assignment'}
@@ -237,6 +250,26 @@ export function CameraAssignmentPage() {
           emptyTitle="No cameras match this filter"
         />
       </div>
+
+      <ConfirmDialog
+        open={confirmAssignOpen}
+        onOpenChange={setConfirmAssignOpen}
+        title="Confirm Site Assignment"
+        description={`Are you sure you want to assign "${activeCam?.name}" to "${
+          sites.find((s) => s.id === effectiveSiteId)?.name ?? 'this site'
+        }"?`}
+        confirmLabel="Confirm Assignment"
+        variant="warning"
+        isLoading={updateCamera.isPending}
+        onConfirm={handleAssign}
+      />
+
+      <SuccessDialog
+        open={Boolean(successInfo)}
+        onOpenChange={(open) => !open && setSuccessInfo(null)}
+        title={successInfo?.title}
+        message={successInfo?.message ?? ''}
+      />
     </div>
   );
 }

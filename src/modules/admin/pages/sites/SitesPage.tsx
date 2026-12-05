@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Edit, Eye, MapPin, Plus, Power, Trash2 } from 'lucide-react';
+import { Edit, Eye, Plus, Power, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -17,6 +17,7 @@ import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadg
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
+import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import { useCreateSite, useDeleteSite, useSites, useUpdateSite } from '@/modules/admin/queries/siteQueries';
 import { useAppSelector } from '@/redux/hooks';
@@ -72,7 +73,12 @@ export function SitesPage({
 
   const [formOpen, setFormOpen] = useState(defaultOpenAdd);
   const [editingSite, setEditingSite] = useState<Site | null>(null);
+  const [pendingEditPayload, setPendingEditPayload] = useState<
+    (Omit<SiteFormValues, 'equipmentTypeOption'> & { organizationId: string; equipmentTypes: Site['equipmentTypes'] }) | null
+  >(null);
+  const [togglingSite, setTogglingSite] = useState<Site | null>(null);
   const [deletingSite, setDeletingSite] = useState<Site | null>(null);
+  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useSites({
     page,
@@ -155,25 +161,48 @@ export function SitesPage({
       organizationId: adminOrgId,
       equipmentTypes: fromEquipmentOption(equipmentTypeOption),
     };
+    if (editingSite) {
+      setPendingEditPayload(payload);
+      return;
+    }
     try {
-      if (editingSite) {
-        await updateSite.mutateAsync({ id: editingSite.id, payload });
-        toast.success('Site updated successfully.');
-      } else {
-        await createSite.mutateAsync(payload);
-        toast.success('Site created successfully.');
-      }
+      await createSite.mutateAsync(payload);
       setFormOpen(false);
+      setSuccessInfo({
+        title: 'Site Created',
+        message: `"${payload.name}" has been created successfully.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Failed to save site.'));
     }
   };
 
-  const handleToggleStatus = async (site: Site) => {
-    const nextStatus: EntityStatus = site.status === 'Active' ? 'Inactive' : 'Active';
+  const confirmEdit = async () => {
+    if (!editingSite || !pendingEditPayload) return;
     try {
-      await updateSite.mutateAsync({ id: site.id, payload: { status: nextStatus } });
-      toast.success(`Site status changed to ${nextStatus}.`);
+      await updateSite.mutateAsync({ id: editingSite.id, payload: pendingEditPayload });
+      setPendingEditPayload(null);
+      setFormOpen(false);
+      setSuccessInfo({
+        title: 'Site Updated',
+        message: `"${pendingEditPayload.name}" has been updated successfully.`,
+      });
+    } catch (err) {
+      toast.error(getReadableErrorMessage(err, 'Failed to save site.'));
+    }
+  };
+
+  const confirmToggleStatus = async () => {
+    if (!togglingSite) return;
+    const nextStatus: EntityStatus = togglingSite.status === 'Active' ? 'Inactive' : 'Active';
+    try {
+      await updateSite.mutateAsync({ id: togglingSite.id, payload: { status: nextStatus } });
+      const siteName = togglingSite.name;
+      setTogglingSite(null);
+      setSuccessInfo({
+        title: 'Status Updated',
+        message: `"${siteName}" status changed to ${nextStatus}.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to update site status.'));
     }
@@ -232,7 +261,7 @@ export function SitesPage({
           <Button variant="ghost" size="icon" onClick={() => openEditModal(s)}>
             <Edit className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => handleToggleStatus(s)}>
+          <Button variant="ghost" size="icon" onClick={() => setTogglingSite(s)}>
             <Power className="h-4 w-4" />
           </Button>
           <Button
@@ -402,6 +431,30 @@ export function SitesPage({
       </Dialog>
 
       <ConfirmDialog
+        open={Boolean(pendingEditPayload)}
+        onOpenChange={(open) => !open && setPendingEditPayload(null)}
+        title="Confirm Site Update"
+        description={`Are you sure you want to save changes to "${editingSite?.name}"?`}
+        confirmLabel="Save Changes"
+        variant="warning"
+        isLoading={updateSite.isPending}
+        onConfirm={confirmEdit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(togglingSite)}
+        onOpenChange={(open) => !open && setTogglingSite(null)}
+        title="Confirm Status Change"
+        description={`Are you sure you want to ${
+          togglingSite?.status === 'Active' ? 'deactivate' : 'activate'
+        } "${togglingSite?.name}"?`}
+        confirmLabel={togglingSite?.status === 'Active' ? 'Deactivate' : 'Activate'}
+        variant="warning"
+        isLoading={updateSite.isPending}
+        onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
         open={Boolean(deletingSite)}
         onOpenChange={(open) => !open && setDeletingSite(null)}
         title="Delete Site"
@@ -410,10 +463,21 @@ export function SitesPage({
         isLoading={deleteSite.isPending}
         onConfirm={async () => {
           if (!deletingSite) return;
+          const siteName = deletingSite.name;
           await deleteSite.mutateAsync(deletingSite.id);
-          toast.success('Site deleted.');
           setDeletingSite(null);
+          setSuccessInfo({
+            title: 'Site Deleted',
+            message: `"${siteName}" has been deleted.`,
+          });
         }}
+      />
+
+      <SuccessDialog
+        open={Boolean(successInfo)}
+        onOpenChange={(open) => !open && setSuccessInfo(null)}
+        title={successInfo?.title}
+        message={successInfo?.message ?? ''}
       />
     </div>
   );

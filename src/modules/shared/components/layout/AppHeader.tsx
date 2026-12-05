@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, User as UserIcon } from 'lucide-react';
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, User as UserIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { Input } from '@/modules/shared/components/ui/input';
 import { ROUTES } from '@/config/routes';
-import { useMarkAllNotificationsRead, useNotifications } from '@/modules/shared/queries/systemQueries';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
 import { setGlobalSearch } from '@/redux/slices/filterSlice';
 import { setMobileMenuOpen, toggleSidebar } from '@/redux/slices/uiSlice';
-import { formatRelativeTime } from '@/modules/shared/utils/formatters';
 
 interface AppHeaderProps {
   settingsPath?: string;
@@ -21,12 +20,8 @@ export function AppHeader({ settingsPath }: AppHeaderProps) {
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed);
   const globalSearch = useAppSelector((s) => s.filter.globalSearch);
 
-  const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-
-  const { data: notifications = [] } = useNotifications();
-  const markAllRead = useMarkAllNotificationsRead();
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const handleLogout = () => {
     dispatch(clearSession());
@@ -75,7 +70,6 @@ export function AppHeader({ settingsPath }: AppHeaderProps) {
             type="button"
             onClick={() => {
               setProfileOpen((p) => !p);
-              setNotifOpen(false);
             }}
             className="flex items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 hover:bg-slate-100 cursor-pointer"
           >
@@ -113,7 +107,10 @@ export function AppHeader({ settingsPath }: AppHeaderProps) {
               )}
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={() => {
+                  setProfileOpen(false);
+                  setLogoutConfirmOpen(true);
+                }}
                 className="flex w-full items-center gap-2 rounded-[8px] px-3 py-2 text-xs text-red-600 hover:bg-red-50 cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -123,6 +120,19 @@ export function AppHeader({ settingsPath }: AppHeaderProps) {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onOpenChange={setLogoutConfirmOpen}
+        title="Confirm Logout"
+        description="Are you sure you want to log out of your account?"
+        confirmLabel="Logout"
+        variant="destructive"
+        onConfirm={() => {
+          setLogoutConfirmOpen(false);
+          handleLogout();
+        }}
+      />
     </header>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight, LogOut, X } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { NavGroupItem } from '@/modules/shared/constants/navigation';
+import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { ROUTES } from '@/config/routes';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
@@ -20,6 +21,8 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
   const dispatch = useAppDispatch();
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed);
   const mobileOpen = useAppSelector((s) => s.ui.mobileMenuOpen);
+
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -162,7 +165,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
       <div className="border-t border-white/10 p-3">
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => setLogoutConfirmOpen(true)}
           className={cn(
             'flex w-full items-center gap-3 rounded-[8px] px-3 py-2 text-xs font-medium text-red-200 hover:bg-red-500/20 hover:text-white transition-colors cursor-pointer',
             collapsed && 'justify-center px-2'
@@ -198,6 +201,19 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
           <div className="relative z-10 w-[260px] max-w-[85vw] h-full">{sidebarContent}</div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onOpenChange={setLogoutConfirmOpen}
+        title="Confirm Logout"
+        description="Are you sure you want to log out of your account?"
+        confirmLabel="Logout"
+        variant="destructive"
+        onConfirm={() => {
+          setLogoutConfirmOpen(false);
+          handleLogout();
+        }}
+      />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Edit, Plus, Power, Trash2, UserCheck } from 'lucide-react';
+import { Edit, Plus, Power, Trash2 } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdow
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
+import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import { useSites } from '@/modules/admin/queries/siteQueries';
@@ -54,7 +55,14 @@ export function UsersPage({
 
   const [formOpen, setFormOpen] = useState(defaultOpenAdd);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [pendingEditPayload, setPendingEditPayload] = useState<{
+    id: string;
+    fullName: string;
+    payload: Partial<User>;
+  } | null>(null);
+  const [togglingUser, setTogglingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
+  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
   const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
 
   const { data: orgsData } = useOrganizations({ pageSize: 100 });
@@ -159,52 +167,81 @@ export function UsersPage({
     const matchedRole = roles.find((r) => r.name === values.role);
     const permissions = matchedRole?.permissions ?? ['cameras:view', 'monitoring:view'];
 
-    try {
-      if (editingUser) {
-        const updatePayload: Partial<User> = {
-          fullName: values.fullName,
-          username: values.username,
-          phone: values.phone,
-          organizationId: orgIdValue,
-          role: values.role,
-          status: values.status,
-          assignedSiteIds: siteIdsValue,
-          permissions,
-        };
-        if (values.password && values.password.trim()) {
-          updatePayload.password = values.password;
-        }
-        await updateUser.mutateAsync({
-          id: editingUser.id,
-          payload: updatePayload,
-        });
-        toast.success('User updated successfully.');
-      } else {
-        await createUser.mutateAsync({
-          fullName: values.fullName,
-          username: values.username,
-          password: values.password,
-          phone: values.phone,
-          organizationId: orgIdValue,
-          role: values.role,
-          status: values.status,
-          assignedSiteIds: siteIdsValue,
-          assignedCameraIds: [],
-          permissions,
-        });
-        toast.success('User created successfully.');
+    if (editingUser) {
+      const updatePayload: Partial<User> = {
+        fullName: values.fullName,
+        username: values.username,
+        phone: values.phone,
+        organizationId: orgIdValue,
+        role: values.role,
+        status: values.status,
+        assignedSiteIds: siteIdsValue,
+        permissions,
+      };
+      if (values.password && values.password.trim()) {
+        updatePayload.password = values.password;
       }
+      setPendingEditPayload({
+        id: editingUser.id,
+        fullName: values.fullName,
+        payload: updatePayload,
+      });
+      return;
+    }
+
+    try {
+      await createUser.mutateAsync({
+        fullName: values.fullName,
+        username: values.username,
+        password: values.password,
+        phone: values.phone,
+        organizationId: orgIdValue,
+        role: values.role,
+        status: values.status,
+        assignedSiteIds: siteIdsValue,
+        assignedCameraIds: [],
+        permissions,
+      });
       setFormOpen(false);
+      setSuccessInfo({
+        title: 'User Created',
+        message: `"${values.fullName}" has been created successfully.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to save user.'));
     }
   };
 
-  const handleToggleStatus = async (u: User) => {
-    const nextStatus: EntityStatus = u.status === 'Active' ? 'Inactive' : 'Active';
+  const confirmEdit = async () => {
+    if (!pendingEditPayload) return;
     try {
-      await updateUser.mutateAsync({ id: u.id, payload: { status: nextStatus } });
-      toast.success(`User marked as ${nextStatus}.`);
+      await updateUser.mutateAsync({
+        id: pendingEditPayload.id,
+        payload: pendingEditPayload.payload,
+      });
+      const name = pendingEditPayload.fullName;
+      setPendingEditPayload(null);
+      setFormOpen(false);
+      setSuccessInfo({
+        title: 'User Updated',
+        message: `"${name}" has been updated successfully.`,
+      });
+    } catch (err) {
+      toast.error(getReadableErrorMessage(err, 'Unable to save user.'));
+    }
+  };
+
+  const confirmToggleStatus = async () => {
+    if (!togglingUser) return;
+    const nextStatus: EntityStatus = togglingUser.status === 'Active' ? 'Inactive' : 'Active';
+    try {
+      await updateUser.mutateAsync({ id: togglingUser.id, payload: { status: nextStatus } });
+      const name = togglingUser.fullName;
+      setTogglingUser(null);
+      setSuccessInfo({
+        title: 'User Status Updated',
+        message: `"${name}" is now ${nextStatus}.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to update user status.'));
     }
@@ -274,7 +311,7 @@ export function UsersPage({
           <Button variant="ghost" size="icon" onClick={() => openEditModal(u)}>
             <Edit className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => handleToggleStatus(u)}>
+          <Button variant="ghost" size="icon" onClick={() => setTogglingUser(u)}>
             <Power className="h-4 w-4" />
           </Button>
           <Button
@@ -486,6 +523,30 @@ export function UsersPage({
       </Dialog>
 
       <ConfirmDialog
+        open={Boolean(pendingEditPayload)}
+        onOpenChange={(open) => !open && setPendingEditPayload(null)}
+        title="Confirm User Update"
+        description={`Are you sure you want to save changes to "${pendingEditPayload?.fullName}"?`}
+        confirmLabel="Save Changes"
+        variant="warning"
+        isLoading={updateUser.isPending}
+        onConfirm={confirmEdit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(togglingUser)}
+        onOpenChange={(open) => !open && setTogglingUser(null)}
+        title="Confirm User Status Change"
+        description={`Are you sure you want to ${
+          togglingUser?.status === 'Active' ? 'deactivate' : 'activate'
+        } "${togglingUser?.fullName}"?`}
+        confirmLabel={togglingUser?.status === 'Active' ? 'Deactivate' : 'Activate'}
+        variant="warning"
+        isLoading={updateUser.isPending}
+        onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
         open={Boolean(deletingUser)}
         onOpenChange={(open) => !open && setDeletingUser(null)}
         title="Delete User"
@@ -494,10 +555,21 @@ export function UsersPage({
         isLoading={deleteUser.isPending}
         onConfirm={async () => {
           if (!deletingUser) return;
+          const name = deletingUser.fullName;
           await deleteUser.mutateAsync(deletingUser.id);
-          toast.success('User deleted.');
           setDeletingUser(null);
+          setSuccessInfo({
+            title: 'User Deleted',
+            message: `"${name}" has been deleted.`,
+          });
         }}
+      />
+
+      <SuccessDialog
+        open={Boolean(successInfo)}
+        onOpenChange={(open) => !open && setSuccessInfo(null)}
+        title={successInfo?.title}
+        message={successInfo?.message ?? ''}
       />
     </div>
   );
