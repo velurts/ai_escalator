@@ -12,11 +12,13 @@ import {
 import { Label } from '@/modules/shared/components/ui/label';
 import { Select } from '@/modules/shared/components/ui/select';
 import { Textarea } from '@/modules/shared/components/ui/textarea';
+import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
+import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import { useAlerts, useUpdateAlert } from '@/modules/shared/queries/alertQueries';
 import { useSites } from '@/modules/admin/queries/siteQueries';
@@ -48,6 +50,8 @@ export function AlertsPage({
   const [nextStatus, setNextStatus] = useState<AlertStatus>('Acknowledged');
   const [assigneeId, setAssigneeId] = useState('');
   const [notes, setNotes] = useState('');
+  const [confirmAlertUpdateOpen, setConfirmAlertUpdateOpen] = useState(false);
+  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const { data: sitesData } = useSites({ pageSize: 100 });
   const { data: usersData } = useUsers({ pageSize: 100 });
@@ -86,8 +90,12 @@ export function AlertsPage({
           assignedToName: nextStatus === 'Assigned' ? assignedUser?.fullName : undefined,
         },
       });
-      toast.success(`Alert updated to ${nextStatus}.`);
+      setConfirmAlertUpdateOpen(false);
       setActionAlert(null);
+      setSuccessInfo({
+        title: 'Alert Updated',
+        message: `Alert status has been updated to ${nextStatus}.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to update alert status.'));
     }
@@ -322,12 +330,30 @@ export function AlertsPage({
             <Button variant="outline" onClick={() => setActionAlert(null)}>
               Cancel
             </Button>
-            <Button onClick={handleConfirmAction} disabled={updateAlert.isPending}>
+            <Button onClick={() => setConfirmAlertUpdateOpen(true)} disabled={updateAlert.isPending}>
               {updateAlert.isPending ? 'Updating...' : 'Confirm Update'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmAlertUpdateOpen}
+        onOpenChange={setConfirmAlertUpdateOpen}
+        title="Confirm Alert Update"
+        description={`Are you sure you want to update "${actionAlert?.title ?? actionAlert?.eventId}" to "${nextStatus}"?`}
+        confirmLabel="Update Status"
+        variant="warning"
+        isLoading={updateAlert.isPending}
+        onConfirm={handleConfirmAction}
+      />
+
+      <SuccessDialog
+        open={Boolean(successInfo)}
+        onOpenChange={(open) => !open && setSuccessInfo(null)}
+        title={successInfo?.title}
+        message={successInfo?.message ?? ''}
+      />
     </div>
   );
 }

@@ -10,10 +10,11 @@ export const API_CONFIG = {
   timeoutMs: 15000,
   endpoints: {
     AUTH: {
-      login: '/auth/login', // pending backend confirmation
-      logout: '/auth/logout', // pending backend confirmation
-      currentUser: '/auth/me', // pending backend confirmation
-      refreshToken: '/auth/refresh', // pending backend confirmation
+      login: '/api/auth/login',
+      logout: '/api/auth/logout',
+      currentUser: '/api/auth/me',
+      changePassword: '/api/auth/password',
+      refreshToken: '/api/auth/refresh',
     },
     ORGANIZATIONS: {
       list: '/organizations', // pending backend confirmation

@@ -1,8 +1,9 @@
-import { toast } from 'sonner';
+import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/modules/shared/components/ui/card';
 import { Label } from '@/modules/shared/components/ui/label';
 import { Switch } from '@/modules/shared/components/ui/switch';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
+import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { updateNotificationPreferences } from '@/redux/slices/notificationSlice';
@@ -11,6 +12,7 @@ export function UserSettingsPage() {
   const dispatch = useAppDispatch();
   const user = useAppSelector((s) => s.auth.user);
   const prefs = useAppSelector((s) => s.notification);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   return (
     <div className="space-y-6">
@@ -64,7 +66,7 @@ export function UserSettingsPage() {
                 checked={prefs.emailAlerts}
                 onCheckedChange={(checked) => {
                   dispatch(updateNotificationPreferences({ emailAlerts: checked }));
-                  toast.success('Preferences updated.');
+                  setSuccessMessage('Email alert preferences updated successfully.');
                 }}
               />
             </div>
@@ -77,13 +79,20 @@ export function UserSettingsPage() {
                 checked={prefs.criticalPushAlerts}
                 onCheckedChange={(checked) => {
                   dispatch(updateNotificationPreferences({ criticalPushAlerts: checked }));
-                  toast.success('Preferences updated.');
+                  setSuccessMessage('Critical push alert preferences updated successfully.');
                 }}
               />
             </div>
           </CardContent>
         </Card>
       </div>
+
+      <SuccessDialog
+        open={Boolean(successMessage)}
+        onOpenChange={(open) => !open && setSuccessMessage(null)}
+        title="Preferences Updated"
+        message={successMessage ?? ''}
+      />
     </div>
   );
 }

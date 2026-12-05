@@ -1,8 +1,9 @@
-import { toast } from 'sonner';
+import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/modules/shared/components/ui/card';
 import { Label } from '@/modules/shared/components/ui/label';
 import { Switch } from '@/modules/shared/components/ui/switch';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
+import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { env } from '@/config/env';
 import { ROUTES } from '@/config/routes';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
@@ -13,6 +14,7 @@ export function AdminSettingsPage() {
   const dispatch = useAppDispatch();
   const pollingEnabled = useAppSelector((s) => s.app.pollingEnabled);
   const notifPrefs = useAppSelector((s) => s.notification);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   return (
     <div className="space-y-6">
@@ -55,7 +57,7 @@ export function AdminSettingsPage() {
                 checked={pollingEnabled}
                 onCheckedChange={(checked) => {
                   dispatch(setPollingEnabled(checked));
-                  toast.success(`Live polling ${checked ? 'enabled' : 'paused'}.`);
+                  setSuccessMessage(`Live polling ${checked ? 'enabled' : 'paused'} successfully.`);
                 }}
               />
             </div>
@@ -66,14 +68,22 @@ export function AdminSettingsPage() {
               </div>
               <Switch
                 checked={notifPrefs.criticalPushAlerts}
-                onCheckedChange={(checked) =>
-                  dispatch(updateNotificationPreferences({ criticalPushAlerts: checked }))
-                }
+                onCheckedChange={(checked) => {
+                  dispatch(updateNotificationPreferences({ criticalPushAlerts: checked }));
+                  setSuccessMessage('Critical push notification preference updated.');
+                }}
               />
             </div>
           </CardContent>
         </Card>
       </div>
+
+      <SuccessDialog
+        open={Boolean(successMessage)}
+        onOpenChange={(open) => !open && setSuccessMessage(null)}
+        title="Settings Updated"
+        message={successMessage ?? ''}
+      />
     </div>
   );
 }

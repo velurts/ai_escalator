@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, LogOut, ShieldCheck, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, LogOut, X } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { NavGroupItem } from '@/modules/shared/constants/navigation';
+import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { ROUTES } from '@/config/routes';
+import { authService } from '@/modules/shared/services/authService';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
 import { setMobileMenuOpen } from '@/redux/slices/uiSlice';
 import { cn } from '@/modules/shared/utils/cn';
+import logo from "../../../../assets/icons/aiescalator_logo.svg"
 
 interface AppSidebarProps {
   items: NavGroupItem[];
@@ -19,6 +22,8 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
   const dispatch = useAppDispatch();
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed);
   const mobileOpen = useAppSelector((s) => s.ui.mobileMenuOpen);
+
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -35,6 +40,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
   };
 
   const handleLogout = () => {
+    void authService.logout().catch(() => undefined);
     dispatch(clearSession());
     dispatch(setMobileMenuOpen(false));
     navigate(ROUTES.LOGIN);
@@ -45,8 +51,11 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[#16A36A] text-white shadow-xs">
+          {/* <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[#16A36A] text-white shadow-xs">
             <ShieldCheck className="h-5 w-5" />
+          </div> */}
+          <div>
+            <img src={logo} className="w-10" alt="" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
@@ -158,7 +167,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
       <div className="border-t border-white/10 p-3">
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => setLogoutConfirmOpen(true)}
           className={cn(
             'flex w-full items-center gap-3 rounded-[8px] px-3 py-2 text-xs font-medium text-red-200 hover:bg-red-500/20 hover:text-white transition-colors cursor-pointer',
             collapsed && 'justify-center px-2'
@@ -194,6 +203,19 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
           <div className="relative z-10 w-[260px] max-w-[85vw] h-full">{sidebarContent}</div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        onOpenChange={setLogoutConfirmOpen}
+        title="Confirm Logout"
+        description="Are you sure you want to log out of your account?"
+        confirmLabel="Logout"
+        variant="destructive"
+        onConfirm={() => {
+          setLogoutConfirmOpen(false);
+          handleLogout();
+        }}
+      />
     </>
   );
 }

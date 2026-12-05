@@ -18,6 +18,7 @@ import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
+import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import { useSites } from '@/modules/admin/queries/siteQueries';
 import { useCameras } from '@/modules/shared/queries/cameraQueries';
@@ -51,7 +52,10 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
 
   const [formOpen, setFormOpen] = useState(defaultOpenAdd);
   const [editingOrg, setEditingOrg] = useState<Organization | null>(null);
+  const [pendingEditValues, setPendingEditValues] = useState<OrgFormValues | null>(null);
+  const [togglingOrg, setTogglingOrg] = useState<Organization | null>(null);
   const [deletingOrg, setDeletingOrg] = useState<Organization | null>(null);
+  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useOrganizations({
     page,
@@ -134,25 +138,48 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   };
 
   const onSubmit = async (values: OrgFormValues) => {
+    if (editingOrg) {
+      setPendingEditValues(values);
+      return;
+    }
     try {
-      if (editingOrg) {
-        await updateOrg.mutateAsync({ id: editingOrg.id, payload: values });
-        toast.success('Organization updated successfully.');
-      } else {
-        await createOrg.mutateAsync(values);
-        toast.success('Organization created successfully.');
-      }
+      await createOrg.mutateAsync(values);
       setFormOpen(false);
+      setSuccessInfo({
+        title: 'Organization Created',
+        message: `"${values.name}" has been created successfully.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Failed to save organization.'));
     }
   };
 
-  const handleToggleStatus = async (org: Organization) => {
-    const nextStatus: EntityStatus = org.status === 'Active' ? 'Inactive' : 'Active';
+  const confirmEdit = async () => {
+    if (!editingOrg || !pendingEditValues) return;
     try {
-      await updateOrg.mutateAsync({ id: org.id, payload: { status: nextStatus } });
-      toast.success(`Organization marked as ${nextStatus}.`);
+      await updateOrg.mutateAsync({ id: editingOrg.id, payload: pendingEditValues });
+      setPendingEditValues(null);
+      setFormOpen(false);
+      setSuccessInfo({
+        title: 'Organization Updated',
+        message: `"${pendingEditValues.name}" has been updated successfully.`,
+      });
+    } catch (err) {
+      toast.error(getReadableErrorMessage(err, 'Failed to save organization.'));
+    }
+  };
+
+  const confirmToggleStatus = async () => {
+    if (!togglingOrg) return;
+    const nextStatus: EntityStatus = togglingOrg.status === 'Active' ? 'Inactive' : 'Active';
+    try {
+      await updateOrg.mutateAsync({ id: togglingOrg.id, payload: { status: nextStatus } });
+      const orgName = togglingOrg.name;
+      setTogglingOrg(null);
+      setSuccessInfo({
+        title: 'Status Updated',
+        message: `"${orgName}" is now ${nextStatus}.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to update organization status.'));
     }
@@ -162,8 +189,12 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     if (!deletingOrg) return;
     try {
       await deleteOrg.mutateAsync(deletingOrg.id);
-      toast.success('Organization deleted.');
+      const orgName = deletingOrg.name;
       setDeletingOrg(null);
+      setSuccessInfo({
+        title: 'Organization Deleted',
+        message: `"${orgName}" has been deleted.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Failed to delete organization.'));
     }
@@ -185,9 +216,6 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       sortable: true,
       render: (org) => (
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#123B32]/10 text-[#123B32]">
-            <Building2 className="h-4 w-4" />
-          </div>
           <div>
             <p className="font-semibold text-slate-900">{org.name}</p>
             <p className="text-xs text-slate-500">{org.id}</p>
@@ -215,7 +243,6 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         const count = getOrgSiteCount(org.id);
         return (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-            <MapPin className="h-3.5 w-3.5 text-slate-400" />
             {count} {count === 1 ? 'Site' : 'Sites'}
           </span>
         );
@@ -265,7 +292,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
             variant="ghost"
             size="icon"
             title={org.status === 'Active' ? 'Deactivate' : 'Activate'}
-            onClick={() => handleToggleStatus(org)}
+            onClick={() => setTogglingOrg(org)}
           >
             <Power className="h-4 w-4" />
           </Button>
@@ -421,6 +448,30 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       </Dialog>
 
       <ConfirmDialog
+        open={Boolean(pendingEditValues)}
+        onOpenChange={(open) => !open && setPendingEditValues(null)}
+        title="Confirm Organization Update"
+        description={`Are you sure you want to save changes to "${editingOrg?.name}"?`}
+        confirmLabel="Save Changes"
+        variant="warning"
+        isLoading={updateOrg.isPending}
+        onConfirm={confirmEdit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(togglingOrg)}
+        onOpenChange={(open) => !open && setTogglingOrg(null)}
+        title="Confirm Status Change"
+        description={`Are you sure you want to ${
+          togglingOrg?.status === 'Active' ? 'deactivate' : 'activate'
+        } "${togglingOrg?.name}"?`}
+        confirmLabel={togglingOrg?.status === 'Active' ? 'Deactivate' : 'Activate'}
+        variant="warning"
+        isLoading={updateOrg.isPending}
+        onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
         open={Boolean(deletingOrg)}
         onOpenChange={(open) => !open && setDeletingOrg(null)}
         title="Delete Organization"
@@ -428,6 +479,13 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         confirmLabel="Delete"
         isLoading={deleteOrg.isPending}
         onConfirm={handleDelete}
+      />
+
+      <SuccessDialog
+        open={Boolean(successInfo)}
+        onOpenChange={(open) => !open && setSuccessInfo(null)}
+        title={successInfo?.title}
+        message={successInfo?.message ?? ''}
       />
     </div>
   );

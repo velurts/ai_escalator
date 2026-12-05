@@ -16,6 +16,7 @@ export function registerApiAuthHandlers(
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_CONFIG.baseURL,
   timeout: API_CONFIG.timeoutMs,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -24,7 +25,7 @@ export const apiClient: AxiosInstance = axios.create({
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = accessTokenGetter ? accessTokenGetter() : null;
-  if (token && config.headers) {
+  if (token && token !== 'cookie-session' && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
