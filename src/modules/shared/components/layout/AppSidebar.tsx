@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, LogOut, ShieldCheck, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, LogOut, X } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { NavGroupItem } from '@/modules/shared/constants/navigation';
 import { ROUTES } from '@/config/routes';
@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
 import { setMobileMenuOpen } from '@/redux/slices/uiSlice';
 import { cn } from '@/modules/shared/utils/cn';
+import logo from "../../../../assets/icons/aiescalator_logo.svg"
 
 interface AppSidebarProps {
   items: NavGroupItem[];
@@ -45,8 +46,11 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[#16A36A] text-white shadow-xs">
+          {/* <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[#16A36A] text-white shadow-xs">
             <ShieldCheck className="h-5 w-5" />
+          </div> */}
+          <div>
+            <img src={logo} className="w-10" alt="" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
