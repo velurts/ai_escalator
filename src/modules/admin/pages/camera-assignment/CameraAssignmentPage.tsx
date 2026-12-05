@@ -9,13 +9,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/modules/shared/components/ui/dialog';
+import { Input } from '@/modules/shared/components/ui/input';
 import { Label } from '@/modules/shared/components/ui/label';
 import { Select } from '@/modules/shared/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/modules/shared/components/ui/tabs';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
-import { LocationPickerInput } from '@/modules/shared/components/common/LocationPickerInput';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
@@ -283,9 +283,9 @@ export function CameraAssignmentPage() {
 
               <div className="space-y-1.5">
                 <Label>Monitoring Location</Label>
-                <LocationPickerInput
+                <Input
                   value={location}
-                  onChange={setLocation}
+                  onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g. North Atrium Level 2"
                 />
               </div>

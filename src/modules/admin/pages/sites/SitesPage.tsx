@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Edit, Eye, Plus, Power, Trash2 } from 'lucide-react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -14,7 +14,6 @@ import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog'
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
-import { LocationPickerInput } from '@/modules/shared/components/common/LocationPickerInput';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
@@ -107,11 +106,9 @@ export function SitesPage({
   const deleteSite = useDeleteSite();
 
   const {
-    control,
     register,
     handleSubmit,
     reset,
-    setValue,
     formState: { errors },
   } = useForm<SiteFormValues>({
     resolver: zodResolver(siteSchema),
@@ -422,21 +419,7 @@ export function SitesPage({
 
             <div className="space-y-1.5">
               <Label>Address</Label>
-              <Controller
-                control={control}
-                name="address"
-                render={({ field }) => (
-                  <LocationPickerInput
-                    value={field.value}
-                    onChange={field.onChange}
-                    onSelectDetails={(d) => {
-                      if (d.city) setValue('city', d.city);
-                      if (d.state) setValue('state', d.state);
-                      if (d.country) setValue('country', d.country);
-                    }}
-                  />
-                )}
-              />
+              <Input placeholder="Enter site address" {...register('address')} />
             </div>
 
             <div className="grid grid-cols-3 gap-2">

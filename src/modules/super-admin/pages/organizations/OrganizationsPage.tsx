@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Building2, Edit, Eye, MapPin, Plus, Power, Trash2 } from 'lucide-react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -14,7 +14,6 @@ import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog'
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
-import { LocationPickerInput } from '@/modules/shared/components/common/LocationPickerInput';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
@@ -103,7 +102,6 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   const deleteOrg = useDeleteOrganization();
 
   const {
-    control,
     register,
     handleSubmit,
     reset,
@@ -432,17 +430,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
 
             <div className="space-y-1.5">
               <Label htmlFor="org-address">Address</Label>
-              <Controller
-                control={control}
-                name="address"
-                render={({ field }) => (
-                  <LocationPickerInput
-                    id="org-address"
-                    value={field.value}
-                    onChange={field.onChange}
-                  />
-                )}
-              />
+              <Input id="org-address" placeholder="Enter address" {...register('address')} />
               {errors.address && <p className="text-xs text-red-600">{errors.address.message}</p>}
             </div>
 

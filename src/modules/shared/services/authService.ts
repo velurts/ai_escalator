@@ -112,6 +112,10 @@ export const authService = {
   },
 
   async demoLogin(username: string): Promise<AuthSession> {
-    return mockHandlers.login({ username, password: 'password123' });
+    try {
+      return await authService.login({ username, password: 'password123' });
+    } catch {
+      return mockHandlers.login({ username, password: 'password123' });
+    }
   },
 };

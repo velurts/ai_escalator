@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, Camera, MapPin, Plus, ShieldCheck, Users } from 'lucide-react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -19,7 +19,6 @@ import { Label } from '@/modules/shared/components/ui/label';
 import { Select } from '@/modules/shared/components/ui/select';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
-import { LocationPickerInput } from '@/modules/shared/components/common/LocationPickerInput';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
@@ -357,22 +356,8 @@ export function OrganizationDetailsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Address / Map Location</Label>
-              <Controller
-                control={siteForm.control}
-                name="address"
-                render={({ field }) => (
-                  <LocationPickerInput
-                    value={field.value}
-                    onChange={field.onChange}
-                    onSelectDetails={(d) => {
-                      if (d.city) siteForm.setValue('city', d.city);
-                      if (d.state) siteForm.setValue('state', d.state);
-                      if (d.country) siteForm.setValue('country', d.country);
-                    }}
-                  />
-                )}
-              />
+              <Label>Address</Label>
+              <Input placeholder="Enter site address" {...siteForm.register('address')} />
               {siteForm.formState.errors.address && (
                 <p className="text-xs text-red-600">{siteForm.formState.errors.address.message}</p>
               )}
@@ -473,14 +458,8 @@ export function OrganizationDetailsPage() {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Location (Map / Notes)</Label>
-                <Controller
-                  control={cameraForm.control}
-                  name="location"
-                  render={({ field }) => (
-                    <LocationPickerInput value={field.value} onChange={field.onChange} />
-                  )}
-                />
+                <Label>Location</Label>
+                <Input placeholder="Enter camera location" {...cameraForm.register('location')} />
                 {cameraForm.formState.errors.location && (
                   <p className="text-xs text-red-600">
                     {cameraForm.formState.errors.location.message}

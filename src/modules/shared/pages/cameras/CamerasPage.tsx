@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Camera as CameraIcon, CheckCircle2, CircleDashed, Edit, Eye, Plus, Power, Trash2 } from 'lucide-react';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -15,7 +15,6 @@ import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog'
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
-import { LocationPickerInput } from '@/modules/shared/components/common/LocationPickerInput';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
@@ -123,7 +122,6 @@ export function CamerasPage({
   const deleteCamera = useDeleteCamera();
 
   const {
-    control,
     register,
     handleSubmit,
     reset,
@@ -614,14 +612,8 @@ export function CamerasPage({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Location (Map / Notes)</Label>
-                    <Controller
-                      control={control}
-                      name="location"
-                      render={({ field }) => (
-                        <LocationPickerInput value={field.value} onChange={field.onChange} />
-                      )}
-                    />
+                    <Label>Location</Label>
+                    <Input placeholder="Enter camera location" {...register('location')} />
                     {errors.location && <p className="text-xs text-red-600">{errors.location.message}</p>}
                   </div>
                   <div className="space-y-1.5">
