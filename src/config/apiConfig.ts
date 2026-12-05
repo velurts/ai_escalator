@@ -6,21 +6,23 @@ import { env } from './env';
  * Update paths here when backend API documentation is finalized.
  */
 export const API_CONFIG = {
-  baseURL: env.apiBaseUrl,
+  baseURL: import.meta.env.DEV ? '/' : env.apiBaseUrl,
   timeoutMs: 15000,
   endpoints: {
     AUTH: {
-      login: '/auth/login', // pending backend confirmation
-      logout: '/auth/logout', // pending backend confirmation
-      currentUser: '/auth/me', // pending backend confirmation
-      refreshToken: '/auth/refresh', // pending backend confirmation
+      login: '/api/auth/login',
+      logout: '/api/auth/logout',
+      currentUser: '/api/auth/me',
+      changePassword: '/api/auth/password',
+      refreshToken: '/api/auth/refresh',
     },
     ORGANIZATIONS: {
-      list: '/organizations', // pending backend confirmation
-      details: (id: string) => `/organizations/${id}`,
-      create: '/organizations',
-      update: (id: string) => `/organizations/${id}`,
-      delete: (id: string) => `/organizations/${id}`,
+      list: '/api/organizations',
+      details: (id: string) => `/api/organizations/${id}`,
+      create: '/api/organizations',
+      update: (id: string) => `/api/organizations/${id}`,
+      updateStatus: (id: string) => `/api/organizations/${id}/status`,
+      delete: (id: string) => `/api/organizations/${id}`,
     },
     SITES: {
       list: '/sites', // pending backend confirmation
@@ -57,14 +59,28 @@ export const API_CONFIG = {
       updateStatus: (id: string) => `/alerts/${id}/status`,
       resolve: (id: string) => `/alerts/${id}/resolve`,
     },
+    SUPER_ADMINS: {
+      list: '/api/super-admins',
+      details: (id: string) => `/api/super-admins/${id}`,
+      create: '/api/super-admins',
+      update: (id: string) => `/api/super-admins/${id}`,
+      updateStatus: (id: string) => `/api/super-admins/${id}/status`,
+    },
+    ADMINS: {
+      list: '/api/admins',
+      details: (id: string) => `/api/admins/${id}`,
+      create: '/api/admins',
+      update: (id: string) => `/api/admins/${id}`,
+      updateOrganizations: (id: string) => `/api/admins/${id}/organizations`,
+      updateStatus: (id: string) => `/api/admins/${id}/status`,
+    },
     USERS: {
-      list: '/users', // pending backend confirmation
-      details: (id: string) => `/users/${id}`,
-      create: '/users',
-      update: (id: string) => `/users/${id}`,
-      delete: (id: string) => `/users/${id}`,
-      permissions: (id: string) => `/users/${id}/permissions`,
-      roles: '/roles',
+      list: '/api/users',
+      details: (id: string) => `/api/users/${id}`,
+      create: '/api/users',
+      update: (id: string) => `/api/users/${id}`,
+      updateStatus: (id: string) => `/api/users/${id}/status`,
+      resetPassword: (id: string) => `/api/users/${id}/password`,
     },
     ANALYTICS: {
       dashboard: '/analytics/dashboard', // pending backend confirmation

@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { organizationService } from '@/modules/super-admin/services/organizationService';
-import type { ListQueryParams, Organization } from '@/modules/shared/types';
+import {
+  organizationService,
+  type CreateOrganizationPayload,
+  type UpdateOrganizationPayload,
+} from '@/modules/super-admin/services/organizationService';
+import type { ListQueryParams } from '@/modules/shared/types';
 
 export const organizationKeys = {
   all: ['organizations'] as const,
@@ -26,8 +30,7 @@ export function useOrganization(id: string) {
 export function useCreateOrganization() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: Omit<Organization, 'id' | 'createdAt'>) =>
-      organizationService.create(payload),
+    mutationFn: (payload: CreateOrganizationPayload) => organizationService.create(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: organizationKeys.all });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
@@ -38,8 +41,21 @@ export function useCreateOrganization() {
 export function useUpdateOrganization() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Partial<Organization> }) =>
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateOrganizationPayload }) =>
       organizationService.update(id, payload),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: organizationKeys.all });
+      qc.invalidateQueries({ queryKey: organizationKeys.detail(vars.id) });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
+export function useUpdateOrganizationStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      organizationService.updateStatus(id, isActive),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: organizationKeys.all });
       qc.invalidateQueries({ queryKey: organizationKeys.detail(vars.id) });

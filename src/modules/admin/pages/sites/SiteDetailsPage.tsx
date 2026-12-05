@@ -17,6 +17,10 @@ export function SiteDetailsPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
 
+  const dashboardRoute = ROUTES.SUPER_ADMIN.DASHBOARD;
+  const sitesRoute = ROUTES.SUPER_ADMIN.SITES;
+  const cameraDetailsRoute = (camId: string) => ROUTES.SUPER_ADMIN.CAMERA_DETAILS(camId);
+
   const { data: site, isLoading, isError, error, refetch } = useSite(id);
   const { data: camerasData } = useCameras({ siteId: id, pageSize: 50 });
 
@@ -38,12 +42,12 @@ export function SiteDetailsPage() {
         title={site.name}
         description={`${site.organizationName} • ${site.city}, ${site.state}`}
         breadcrumbs={[
-          { label: 'Dashboard', to: ROUTES.ADMIN.DASHBOARD },
-          { label: 'Sites', to: ROUTES.ADMIN.SITES },
+          { label: 'Dashboard', to: dashboardRoute },
+          { label: 'Sites', to: sitesRoute },
           { label: site.name },
         ]}
         actions={
-          <Button variant="outline" onClick={() => navigate(ROUTES.ADMIN.SITES)}>
+          <Button variant="outline" onClick={() => navigate(sitesRoute)}>
             <ArrowLeft className="h-4 w-4" />
             Back to Sites
           </Button>
@@ -87,7 +91,7 @@ export function SiteDetailsPage() {
             <CameraCard
               key={cam.id}
               camera={cam}
-              onViewDetails={(c) => navigate(ROUTES.ADMIN.CAMERA_DETAILS(c.id))}
+              onViewDetails={(c) => navigate(cameraDetailsRoute(c.id))}
             />
           ))}
         </div>

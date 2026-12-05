@@ -18,6 +18,7 @@ import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
+import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import { useSites } from '@/modules/admin/queries/siteQueries';
 import { useCameras } from '@/modules/shared/queries/cameraQueries';
@@ -26,16 +27,18 @@ import {
   useDeleteOrganization,
   useOrganizations,
   useUpdateOrganization,
+  useUpdateOrganizationStatus,
 } from '@/modules/super-admin/queries/organizationQueries';
+import { useDebounce } from '@/modules/shared/hooks/useDebounce';
 import type { EntityStatus, EquipmentType, Organization } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
 import { formatDate } from '@/modules/shared/utils/formatters';
 
 const orgSchema = z.object({
-  name: z.string().min(2, 'Organization name is required'),
-  contactPerson: z.string().min(2, 'Contact person is required'),
-  phone: z.string().min(6, 'Phone number is required'),
-  address: z.string().min(5, 'Address is required'),
+  name: z.string().trim().min(2, 'Organization name is required'),
+  contactPerson: z.string(),
+  phone: z.string(),
+  address: z.string(),
   status: z.enum(['Active', 'Inactive']),
 });
 
@@ -44,6 +47,7 @@ type OrgFormValues = z.infer<typeof orgSchema>;
 export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?: boolean }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 350);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState('createdAt');
@@ -51,18 +55,21 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
 
   const [formOpen, setFormOpen] = useState(defaultOpenAdd);
   const [editingOrg, setEditingOrg] = useState<Organization | null>(null);
+  const [pendingEditValues, setPendingEditValues] = useState<OrgFormValues | null>(null);
+  const [togglingOrg, setTogglingOrg] = useState<Organization | null>(null);
   const [deletingOrg, setDeletingOrg] = useState<Organization | null>(null);
+  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useOrganizations({
     page,
-    pageSize: 8,
-    search,
+    pageSize: 10,
+    search: debouncedSearch,
     status: statusFilter,
     sortBy,
     sortOrder,
   });
 
-  const { data: allOrgsSummary } = useOrganizations({ pageSize: 100 });
+  const { data: allOrgsSummary } = useOrganizations({ page: 1, pageSize: 100, status: 'all' });
   const { data: allSitesData } = useSites({ pageSize: 500 });
   const { data: allCamerasData } = useCameras({ pageSize: 500 });
 
@@ -91,6 +98,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
 
   const createOrg = useCreateOrganization();
   const updateOrg = useUpdateOrganization();
+  const updateOrgStatus = useUpdateOrganizationStatus();
   const deleteOrg = useDeleteOrganization();
 
   const {
@@ -134,25 +142,52 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   };
 
   const onSubmit = async (values: OrgFormValues) => {
+    if (editingOrg) {
+      setPendingEditValues(values);
+      return;
+    }
     try {
-      if (editingOrg) {
-        await updateOrg.mutateAsync({ id: editingOrg.id, payload: values });
-        toast.success('Organization updated successfully.');
-      } else {
-        await createOrg.mutateAsync(values);
-        toast.success('Organization created successfully.');
-      }
+      await createOrg.mutateAsync({ name: values.name });
       setFormOpen(false);
+      setSuccessInfo({
+        title: 'Organization Created',
+        message: `"${values.name}" has been created successfully.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Failed to save organization.'));
     }
   };
 
-  const handleToggleStatus = async (org: Organization) => {
-    const nextStatus: EntityStatus = org.status === 'Active' ? 'Inactive' : 'Active';
+  const confirmEdit = async () => {
+    if (!editingOrg || !pendingEditValues) return;
     try {
-      await updateOrg.mutateAsync({ id: org.id, payload: { status: nextStatus } });
-      toast.success(`Organization marked as ${nextStatus}.`);
+      await updateOrg.mutateAsync({
+        id: editingOrg.id,
+        payload: { name: pendingEditValues.name },
+      });
+      setPendingEditValues(null);
+      setFormOpen(false);
+      setSuccessInfo({
+        title: 'Organization Updated',
+        message: `"${pendingEditValues.name}" has been updated successfully.`,
+      });
+    } catch (err) {
+      toast.error(getReadableErrorMessage(err, 'Failed to save organization.'));
+    }
+  };
+
+  const confirmToggleStatus = async () => {
+    if (!togglingOrg) return;
+    const nextIsActive = togglingOrg.status !== 'Active';
+    const nextStatus: EntityStatus = nextIsActive ? 'Active' : 'Inactive';
+    try {
+      await updateOrgStatus.mutateAsync({ id: togglingOrg.id, isActive: nextIsActive });
+      const orgName = togglingOrg.name;
+      setTogglingOrg(null);
+      setSuccessInfo({
+        title: 'Status Updated',
+        message: `"${orgName}" is now ${nextStatus}.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to update organization status.'));
     }
@@ -162,8 +197,12 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     if (!deletingOrg) return;
     try {
       await deleteOrg.mutateAsync(deletingOrg.id);
-      toast.success('Organization deleted.');
+      const orgName = deletingOrg.name;
       setDeletingOrg(null);
+      setSuccessInfo({
+        title: 'Organization Deleted',
+        message: `"${orgName}" has been deleted.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Failed to delete organization.'));
     }
@@ -185,9 +224,6 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       sortable: true,
       render: (org) => (
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#123B32]/10 text-[#123B32]">
-            <Building2 className="h-4 w-4" />
-          </div>
           <div>
             <p className="font-semibold text-slate-900">{org.name}</p>
             <p className="text-xs text-slate-500">{org.id}</p>
@@ -215,7 +251,6 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         const count = getOrgSiteCount(org.id);
         return (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-            <MapPin className="h-3.5 w-3.5 text-slate-400" />
             {count} {count === 1 ? 'Site' : 'Sites'}
           </span>
         );
@@ -265,7 +300,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
             variant="ghost"
             size="icon"
             title={org.status === 'Active' ? 'Deactivate' : 'Activate'}
-            onClick={() => handleToggleStatus(org)}
+            onClick={() => setTogglingOrg(org)}
           >
             <Power className="h-4 w-4" />
           </Button>
@@ -336,8 +371,8 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
           }}
           allLabel="All Statuses"
           options={[
-            { label: 'Active', value: 'Active' },
-            { label: 'Inactive', value: 'Inactive' },
+            { label: 'Active', value: 'active' },
+            { label: 'Inactive', value: 'inactive' },
           ]}
           className="w-full sm:w-44"
         />
@@ -355,10 +390,13 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         sortOrder={sortOrder}
         onSort={handleSort}
         page={data?.page ?? page}
-        pageSize={data?.pageSize ?? 8}
+        pageSize={data?.pageSize ?? 10}
         total={data?.total ?? 0}
         totalPages={data?.totalPages ?? 1}
         onPageChange={setPage}
+        emptyTitle={
+          debouncedSearch ? 'No organizations match your search' : 'No organizations found'
+        }
         onRowClick={(o) => navigate(ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS(o.id))}
       />
 
@@ -368,7 +406,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
           <DialogHeader>
             <DialogTitle>{editingOrg ? 'Edit Organization' : 'Add Organization'}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="org-name">Organization Name</Label>
               <Input id="org-name" {...register('name')} />
@@ -392,7 +430,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
 
             <div className="space-y-1.5">
               <Label htmlFor="org-address">Address</Label>
-              <Input id="org-address" {...register('address')} />
+              <Input id="org-address" placeholder="Enter address" {...register('address')} />
               {errors.address && <p className="text-xs text-red-600">{errors.address.message}</p>}
             </div>
 
@@ -421,6 +459,30 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       </Dialog>
 
       <ConfirmDialog
+        open={Boolean(pendingEditValues)}
+        onOpenChange={(open) => !open && setPendingEditValues(null)}
+        title="Confirm Organization Update"
+        description={`Are you sure you want to save changes to "${editingOrg?.name}"?`}
+        confirmLabel="Save Changes"
+        variant="warning"
+        isLoading={updateOrg.isPending}
+        onConfirm={confirmEdit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(togglingOrg)}
+        onOpenChange={(open) => !open && setTogglingOrg(null)}
+        title="Confirm Status Change"
+        description={`Are you sure you want to ${
+          togglingOrg?.status === 'Active' ? 'deactivate' : 'activate'
+        } "${togglingOrg?.name}"?`}
+        confirmLabel={togglingOrg?.status === 'Active' ? 'Deactivate' : 'Activate'}
+        variant="warning"
+        isLoading={updateOrgStatus.isPending}
+        onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
         open={Boolean(deletingOrg)}
         onOpenChange={(open) => !open && setDeletingOrg(null)}
         title="Delete Organization"
@@ -428,6 +490,13 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         confirmLabel="Delete"
         isLoading={deleteOrg.isPending}
         onConfirm={handleDelete}
+      />
+
+      <SuccessDialog
+        open={Boolean(successInfo)}
+        onOpenChange={(open) => !open && setSuccessInfo(null)}
+        title={successInfo?.title}
+        message={successInfo?.message ?? ''}
       />
     </div>
   );

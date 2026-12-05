@@ -16,6 +16,7 @@ export function registerApiAuthHandlers(
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_CONFIG.baseURL,
   timeout: API_CONFIG.timeoutMs,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -24,7 +25,7 @@ export const apiClient: AxiosInstance = axios.create({
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = accessTokenGetter ? accessTokenGetter() : null;
-  if (token && config.headers) {
+  if (token && token !== 'cookie-session' && !token.startsWith('mock-jwt-') && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -34,7 +35,9 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const normalized = normalizeApiError(error);
-    if (normalized.status === 401 && onUnauthorizedCallback) {
+    const token = accessTokenGetter ? accessTokenGetter() : null;
+    const isMockSession = Boolean(token && token.startsWith('mock-jwt-'));
+    if (normalized.status === 401 && !isMockSession && onUnauthorizedCallback) {
       onUnauthorizedCallback();
     }
     return Promise.reject(normalized);

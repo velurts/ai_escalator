@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Video } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, Maximize2, Video } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/modules/shared/components/ui/dialog';
@@ -51,6 +51,7 @@ export function CameraDetailsPage({ isAdmin = true }: { isAdmin?: boolean }) {
 
   const [selectedFault, setSelectedFault] = useState<Fault | null>(null);
   const [evidenceTab, setEvidenceTab] = useState<'video' | 'snapshot'>('video');
+  const [bigScreenOpen, setBigScreenOpen] = useState(false);
 
   const { data: camera, isLoading, isError, error, refetch } = useCamera(id);
   const { data: stream, refetch: refetchStream } = useLiveStream(id);
@@ -254,6 +255,13 @@ export function CameraDetailsPage({ isAdmin = true }: { isAdmin?: boolean }) {
             )}
             <Button
               variant="outline"
+              onClick={() => setBigScreenOpen(true)}
+            >
+              <Maximize2 className="h-4 w-4" />
+              Big Screen
+            </Button>
+            <Button
+              variant="outline"
               onClick={() => navigate(camerasRoute)}
             >
               <ArrowLeft className="h-4 w-4" />
@@ -263,19 +271,24 @@ export function CameraDetailsPage({ isAdmin = true }: { isAdmin?: boolean }) {
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <CameraPlayer
-          cameraName={camera.name}
-          location={camera.location}
-          streamUrl={stream?.streamUrl ?? camera.streamReference}
-          playbackFormat={stream?.playbackFormat}
-          connectionStatus={camera.connectionStatus}
-          aiProcessingStatus={camera.aiProcessingStatus}
-          aiOverlayEnabled={stream?.aiOverlayEnabled ?? true}
-          detectedBoxes={stream?.detectedBoxes}
-          onRetry={() => void refetchStream()}
-        />
-        <CameraDetailsPanel camera={camera} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <CameraPlayer
+            cameraName={camera.name}
+            location={camera.location}
+            streamUrl={stream?.streamUrl ?? camera.streamReference}
+            playbackFormat={stream?.playbackFormat}
+            connectionStatus={camera.connectionStatus}
+            aiProcessingStatus={camera.aiProcessingStatus}
+            aiOverlayEnabled={stream?.aiOverlayEnabled ?? true}
+            detectedBoxes={stream?.detectedBoxes}
+            onRetry={() => void refetchStream()}
+            onFullscreen={() => setBigScreenOpen(true)}
+          />
+        </div>
+        <div className="lg:col-span-5">
+          <CameraDetailsPanel camera={camera} />
+        </div>
       </div>
 
       {/* Camera Faults, Detection Events & Connection History */}
@@ -341,6 +354,62 @@ export function CameraDetailsPage({ isAdmin = true }: { isAdmin?: boolean }) {
               />
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Big Screen Preview Modal */}
+      <Dialog open={bigScreenOpen} onOpenChange={setBigScreenOpen}>
+        <DialogContent className="w-[95vw] max-w-6xl">
+          <DialogHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+              <div>
+                <DialogTitle>{camera.name}</DialogTitle>
+                <p className="text-xs text-slate-500">
+                  {camera.organizationId
+                    ? `${camera.organizationName} • ${camera.siteName}`
+                    : 'Unassigned (General Camera)'}
+                </p>
+              </div>
+              {allCameras.length > 1 && currentIndex >= 0 && (
+                <div className="flex items-center gap-1 rounded-[8px] border border-[#E2E8F0] bg-slate-50 p-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    disabled={!prevCamera}
+                    onClick={() => prevCamera && goToCamera(prevCamera.id)}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Prev
+                  </Button>
+                  <span className="px-2 text-xs font-medium text-slate-600">
+                    {currentIndex + 1} / {allCameras.length}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    disabled={!nextCamera}
+                    onClick={() => nextCamera && goToCamera(nextCamera.id)}
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </DialogHeader>
+          <CameraPlayer
+            cameraName={camera.name}
+            location={camera.location}
+            streamUrl={stream?.streamUrl ?? camera.streamReference}
+            playbackFormat={stream?.playbackFormat}
+            connectionStatus={camera.connectionStatus}
+            aiProcessingStatus={camera.aiProcessingStatus}
+            aiOverlayEnabled={stream?.aiOverlayEnabled ?? true}
+            detectedBoxes={stream?.detectedBoxes}
+            onRetry={() => void refetchStream()}
+          />
         </DialogContent>
       </Dialog>
     </div>

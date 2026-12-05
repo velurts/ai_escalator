@@ -10,21 +10,10 @@ const AdminDashboardPage = lazy(() =>
     default: m.AdminDashboardPage,
   }))
 );
-const SitesPage = lazy(() =>
-  import('@/modules/admin/pages/sites/SitesPage').then((m) => ({ default: m.SitesPage }))
-);
-const SiteDetailsPage = lazy(() =>
-  import('@/modules/admin/pages/sites/SiteDetailsPage').then((m) => ({
-    default: m.SiteDetailsPage,
+const CameraMonitoringHubPage = lazy(() =>
+  import('@/modules/admin/pages/cameras/CameraMonitoringHubPage').then((m) => ({
+    default: m.CameraMonitoringHubPage,
   }))
-);
-const CameraAssignmentPage = lazy(() =>
-  import('@/modules/admin/pages/camera-assignment/CameraAssignmentPage').then((m) => ({
-    default: m.CameraAssignmentPage,
-  }))
-);
-const CamerasPage = lazy(() =>
-  import('@/modules/shared/pages/cameras/CamerasPage').then((m) => ({ default: m.CamerasPage }))
 );
 const CameraDetailsPage = lazy(() =>
   import('@/modules/shared/pages/cameras/CameraDetailsPage').then((m) => ({
@@ -34,9 +23,9 @@ const CameraDetailsPage = lazy(() =>
 const UsersPage = lazy(() =>
   import('@/modules/shared/pages/users/UsersPage').then((m) => ({ default: m.UsersPage }))
 );
-const LiveMonitoringPage = lazy(() =>
-  import('@/modules/shared/pages/monitoring/LiveMonitoringPage').then((m) => ({
-    default: m.LiveMonitoringPage,
+const CameraEventsPage = lazy(() =>
+  import('@/modules/shared/pages/monitoring/CameraEventsPage').then((m) => ({
+    default: m.CameraEventsPage,
   }))
 );
 const FaultsPage = lazy(() =>
@@ -56,22 +45,18 @@ export const adminRoutes = (
     <Route element={<AdminLayout />}>
       <Route path={ROUTES.ADMIN.ROOT} element={<Navigate to={ROUTES.ADMIN.DASHBOARD} replace />} />
       <Route path={ROUTES.ADMIN.DASHBOARD} element={<AdminDashboardPage />} />
-      <Route path={ROUTES.ADMIN.SITES} element={<SitesPage />} />
-      <Route path={ROUTES.ADMIN.SITE_DETAILS()} element={<SiteDetailsPage />} />
       <Route
         path={ROUTES.ADMIN.CAMERAS}
-        element={<CamerasPage key="adm-cameras" panelMode="admin" />}
+        element={<CameraMonitoringHubPage key="adm-cam-list" defaultTab="list" />}
       />
       <Route path={ROUTES.ADMIN.CAMERA_DETAILS()} element={<CameraDetailsPage isAdmin />} />
-      <Route path={ROUTES.ADMIN.CAMERA_ASSIGNMENT} element={<CameraAssignmentPage />} />
       <Route path={ROUTES.ADMIN.USERS} element={<UsersPage key="adm-users" panelMode="admin" />} />
       <Route
         path={ROUTES.ADMIN.MONITORING}
         element={
-          <LiveMonitoringPage
+          <CameraMonitoringHubPage
             key="adm-mon-all"
-            isAdmin={false}
-            defaultLayout="4"
+            defaultTab="live"
             defaultEquipmentType="ALL"
           />
         }
@@ -79,10 +64,9 @@ export const adminRoutes = (
       <Route
         path={ROUTES.ADMIN.MONITORING_LIFT}
         element={
-          <LiveMonitoringPage
+          <CameraMonitoringHubPage
             key="adm-mon-lift"
-            isAdmin={false}
-            defaultLayout="4"
+            defaultTab="live"
             defaultEquipmentType="LIFT"
           />
         }
@@ -90,13 +74,16 @@ export const adminRoutes = (
       <Route
         path={ROUTES.ADMIN.MONITORING_ESCALATOR}
         element={
-          <LiveMonitoringPage
+          <CameraMonitoringHubPage
             key="adm-mon-esc"
-            isAdmin={false}
-            defaultLayout="4"
+            defaultTab="live"
             defaultEquipmentType="ESCALATOR"
           />
         }
+      />
+      <Route
+        path={ROUTES.ADMIN.CAMERA_EVENTS}
+        element={<CameraEventsPage />}
       />
       <Route
         path={ROUTES.ADMIN.FAULTS}

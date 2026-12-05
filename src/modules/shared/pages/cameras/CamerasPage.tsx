@@ -19,6 +19,7 @@ import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
+import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import {
   useCameras,
@@ -54,9 +55,11 @@ export type CameraPanelMode = 'super-admin' | 'admin' | 'user';
 export function CamerasPage({
   panelMode = 'admin',
   defaultOpenAdd = false,
+  embedded = false,
 }: {
   panelMode?: CameraPanelMode;
   defaultOpenAdd?: boolean;
+  embedded?: boolean;
 }) {
   const navigate = useNavigate();
   const user = useAppSelector((s) => s.auth.user);
@@ -75,7 +78,10 @@ export function CamerasPage({
 
   const [formOpen, setFormOpen] = useState(defaultOpenAdd && isSuperAdmin);
   const [editingCam, setEditingCam] = useState<Camera | null>(null);
+  const [pendingEditValues, setPendingEditValues] = useState<CameraFormValues | null>(null);
+  const [togglingCam, setTogglingCam] = useState<Camera | null>(null);
   const [deletingCam, setDeletingCam] = useState<Camera | null>(null);
+  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const { data: orgsData } = useOrganizations({ pageSize: 100 });
   const { data: sitesData } = useSites({
@@ -171,49 +177,71 @@ export function CamerasPage({
   };
 
   const onSubmit = async (values: CameraFormValues) => {
+    if (editingCam) {
+      setPendingEditValues(values);
+      return;
+    }
     try {
-      if (editingCam) {
-        const orgChanged = (editingCam.organizationId ?? '') !== (values.organizationId ?? '');
-        await updateCamera.mutateAsync({
-          id: editingCam.id,
-          payload: {
-            ...values,
-            organizationId: values.organizationId || '',
-            siteId: orgChanged ? '' : editingCam.siteId,
-          },
-        });
-        toast.success('Camera updated successfully.');
-      } else {
-        await createCamera.mutateAsync({
-          ...values,
-          organizationId: values.organizationId || '',
-          siteId: '',
-          streamFormat: 'hls',
-          lastConnectedTime: new Date().toISOString(),
-          isActive: true,
-        });
-        toast.success(
-          values.organizationId
-            ? 'Camera registered and assigned to organization.'
-            : 'General camera registered (unassigned to any organization).'
-        );
-      }
+      await createCamera.mutateAsync({
+        ...values,
+        organizationId: values.organizationId || '',
+        siteId: '',
+        streamFormat: 'hls',
+        lastConnectedTime: new Date().toISOString(),
+        isActive: true,
+      });
       setFormOpen(false);
+      setSuccessInfo({
+        title: 'Camera Registered',
+        message: values.organizationId
+          ? `"${values.name}" has been registered and assigned to the organization.`
+          : `"${values.name}" has been registered as a general camera.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to save camera record.'));
     }
   };
 
-  const handleToggleActive = async (cam: Camera) => {
+  const confirmEdit = async () => {
+    if (!editingCam || !pendingEditValues) return;
     try {
+      const orgChanged = (editingCam.organizationId ?? '') !== (pendingEditValues.organizationId ?? '');
       await updateCamera.mutateAsync({
-        id: cam.id,
+        id: editingCam.id,
         payload: {
-          isActive: !cam.isActive,
-          connectionStatus: !cam.isActive ? 'Online' : 'Offline',
+          ...pendingEditValues,
+          organizationId: pendingEditValues.organizationId || '',
+          siteId: orgChanged ? '' : editingCam.siteId,
         },
       });
-      toast.success(cam.isActive ? 'Camera deactivated.' : 'Camera activated.');
+      setPendingEditValues(null);
+      setFormOpen(false);
+      setSuccessInfo({
+        title: 'Camera Updated',
+        message: `"${pendingEditValues.name}" has been updated successfully.`,
+      });
+    } catch (err) {
+      toast.error(getReadableErrorMessage(err, 'Unable to save camera record.'));
+    }
+  };
+
+  const confirmToggleActive = async () => {
+    if (!togglingCam) return;
+    const nextActive = !togglingCam.isActive;
+    try {
+      await updateCamera.mutateAsync({
+        id: togglingCam.id,
+        payload: {
+          isActive: nextActive,
+          connectionStatus: nextActive ? 'Online' : 'Offline',
+        },
+      });
+      const camName = togglingCam.name;
+      setTogglingCam(null);
+      setSuccessInfo({
+        title: 'Camera Status Updated',
+        message: `"${camName}" has been ${nextActive ? 'activated' : 'deactivated'}.`,
+      });
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to update camera status.'));
     }
@@ -254,9 +282,6 @@ export function CamerasPage({
       sortable: true,
       render: (c) => (
         <div className="flex items-center gap-2.5 min-w-[210px]">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#123B32]/10 text-[#123B32]">
-            <CameraIcon className="h-4 w-4" />
-          </div>
           <div className="min-w-0">
             <p className="font-semibold text-slate-900 whitespace-nowrap">{c.name}</p>
             <p className="text-xs text-slate-500 whitespace-nowrap">{c.referenceId}</p>
@@ -338,7 +363,7 @@ export function CamerasPage({
                 variant="ghost"
                 size="icon"
                 title={c.isActive ? 'Deactivate' : 'Activate'}
-                onClick={() => handleToggleActive(c)}
+                onClick={() => setTogglingCam(c)}
               >
                 <Power className="h-4 w-4" />
               </Button>
@@ -453,28 +478,30 @@ export function CamerasPage({
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Camera Management"
-        description={
-          isSuperAdmin
-            ? 'Register CCTV cameras generally or assign them directly to organizations.'
-            : isAdmin
-            ? 'View cameras assigned to your organization and monitor their operational status.'
-            : 'View cameras assigned to your permitted sites.'
-        }
-        breadcrumbs={[
-          { label: 'Dashboard', to: getDashboardRoute() },
-          { label: 'Cameras' },
-        ]}
-        actions={
-          isSuperAdmin && activeTab === 'all' ? (
-            <Button onClick={openCreateModal}>
-              <Plus className="h-4 w-4" />
-              Register Camera
-            </Button>
-          ) : undefined
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          title="Camera Management"
+          description={
+            isSuperAdmin
+              ? 'Register CCTV cameras generally or assign them directly to organizations.'
+              : isAdmin
+              ? 'View cameras assigned to your organization and monitor their operational status.'
+              : 'View cameras assigned to your permitted sites.'
+          }
+          breadcrumbs={[
+            { label: 'Dashboard', to: getDashboardRoute() },
+            { label: 'Cameras' },
+          ]}
+          actions={
+            isSuperAdmin && activeTab === 'all' ? (
+              <Button onClick={openCreateModal}>
+                <Plus className="h-4 w-4" />
+                Register Camera
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
 
       {(isSuperAdmin || isAdmin) && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -515,7 +542,7 @@ export function CamerasPage({
         </div>
       )}
 
-      {isSuperAdmin || isAdmin ? (
+      {!embedded && (isSuperAdmin || isAdmin) ? (
         <Tabs
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as 'all' | 'status')}
@@ -544,7 +571,7 @@ export function CamerasPage({
               <DialogHeader>
                 <DialogTitle>{editingCam ? 'Edit Camera' : 'Register Camera'}</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+              <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-3.5">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label>Camera Name</Label>
@@ -585,8 +612,8 @@ export function CamerasPage({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Location Notes</Label>
-                    <Input {...register('location')} />
+                    <Label>Location</Label>
+                    <Input placeholder="Enter camera location" {...register('location')} />
                     {errors.location && <p className="text-xs text-red-600">{errors.location.message}</p>}
                   </div>
                   <div className="space-y-1.5">
@@ -644,6 +671,30 @@ export function CamerasPage({
           </Dialog>
 
           <ConfirmDialog
+            open={Boolean(pendingEditValues)}
+            onOpenChange={(open) => !open && setPendingEditValues(null)}
+            title="Confirm Camera Update"
+            description={`Are you sure you want to save changes to "${editingCam?.name}"?`}
+            confirmLabel="Save Changes"
+            variant="warning"
+            isLoading={updateCamera.isPending}
+            onConfirm={confirmEdit}
+          />
+
+          <ConfirmDialog
+            open={Boolean(togglingCam)}
+            onOpenChange={(open) => !open && setTogglingCam(null)}
+            title="Confirm Camera Status Change"
+            description={`Are you sure you want to ${
+              togglingCam?.isActive ? 'deactivate' : 'activate'
+            } "${togglingCam?.name}"?`}
+            confirmLabel={togglingCam?.isActive ? 'Deactivate' : 'Activate'}
+            variant="warning"
+            isLoading={updateCamera.isPending}
+            onConfirm={confirmToggleActive}
+          />
+
+          <ConfirmDialog
             open={Boolean(deletingCam)}
             onOpenChange={(open) => !open && setDeletingCam(null)}
             title="Delete Camera"
@@ -652,10 +703,21 @@ export function CamerasPage({
             isLoading={deleteCamera.isPending}
             onConfirm={async () => {
               if (!deletingCam) return;
+              const camName = deletingCam.name;
               await deleteCamera.mutateAsync(deletingCam.id);
-              toast.success('Camera removed.');
               setDeletingCam(null);
+              setSuccessInfo({
+                title: 'Camera Deleted',
+                message: `"${camName}" has been removed.`,
+              });
             }}
+          />
+
+          <SuccessDialog
+            open={Boolean(successInfo)}
+            onOpenChange={(open) => !open && setSuccessInfo(null)}
+            title={successInfo?.title}
+            message={successInfo?.message ?? ''}
           />
         </>
       )}
