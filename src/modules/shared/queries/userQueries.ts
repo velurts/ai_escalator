@@ -1,31 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { userService } from '@/modules/shared/services/userService';
-import type { ListQueryParams, User } from '@/modules/shared/types';
+import { userService, type UserListParams } from '@/modules/shared/services/userService';
+import type {
+  CreateUserPayload,
+  ListQueryParams,
+  ResetUserPasswordPayload,
+  UpdateUserPayload,
+  UpdateUserStatusPayload,
+} from '@/modules/shared/types';
 
 export const userKeys = {
   all: ['users'] as const,
-  list: (params?: ListQueryParams) => ['users', 'list', params] as const,
-  roles: ['roles'] as const,
+  list: (params?: UserListParams | ListQueryParams) => ['users', 'list', params] as const,
+  details: (id: string) => ['users', 'details', id] as const,
 };
 
-export function useUsers(params?: ListQueryParams) {
+export function useUsers(params?: UserListParams | ListQueryParams) {
   return useQuery({
     queryKey: userKeys.list(params),
-    queryFn: () => userService.list(params),
+    queryFn: () => userService.getUsers(params),
   });
 }
 
-export function useRoles() {
+export function useUser(id: string) {
   return useQuery({
-    queryKey: userKeys.roles,
-    queryFn: () => userService.listRoles(),
+    queryKey: userKeys.details(id),
+    queryFn: () => userService.getUserById(id),
+    enabled: Boolean(id),
   });
 }
 
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: Omit<User, 'id' | 'createdAt'>) => userService.create(payload),
+    mutationFn: (payload: CreateUserPayload) => userService.createUser(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: userKeys.all });
     },
@@ -35,20 +42,34 @@ export function useCreateUser() {
 export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Partial<User> }) =>
-      userService.update(id, payload),
-    onSuccess: () => {
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateUserPayload }) =>
+      userService.updateUser(id, payload),
+    onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: userKeys.all });
+      qc.invalidateQueries({ queryKey: userKeys.details(variables.id) });
     },
   });
 }
 
-export function useDeleteUser() {
+export function useUpdateUserStatus() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => userService.delete(id),
-    onSuccess: () => {
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateUserStatusPayload }) =>
+      userService.updateUserStatus(id, payload),
+    onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: userKeys.all });
+      qc.invalidateQueries({ queryKey: userKeys.details(variables.id) });
+    },
+  });
+}
+
+export function useResetUserPassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: ResetUserPasswordPayload }) =>
+      userService.resetUserPassword(id, payload),
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: userKeys.details(variables.id) });
     },
   });
 }

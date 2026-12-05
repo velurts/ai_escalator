@@ -192,14 +192,34 @@ export interface AdminAccount {
   organizations: AdminOrganizationSummary[];
 }
 
+export type UserAccessType = 'ALL' | 'SELECTED';
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface UserOrganization {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
 export interface User {
   id: string;
+  name?: string;
   fullName: string;
   username: string;
   password?: string;
   phone: string;
+  orgId?: string | null;
   organizationId: string;
   organizationName?: string;
+  org?: UserOrganization | null;
+  accessType?: UserAccessType;
+  isActive?: boolean;
   assignedSiteIds: string[];
   assignedCameraIds: string[];
   role: UserRoleName;
@@ -207,7 +227,36 @@ export interface User {
   status: EntityStatus;
   avatarUrl?: string;
   createdAt: string;
-  lastLoginAt?: string;
+  updatedAt?: string;
+  lastLoginAt?: string | null;
+}
+
+export interface UserListResponse {
+  items: User[];
+  pagination: Pagination;
+}
+
+export type UserDetailsResponse = User;
+
+export interface CreateUserPayload {
+  name: string;
+  username: string;
+  password: string;
+  orgId: number | string;
+  accessType: UserAccessType;
+}
+
+export interface UpdateUserPayload {
+  name?: string;
+  accessType?: UserAccessType;
+}
+
+export interface UpdateUserStatusPayload {
+  isActive: boolean;
+}
+
+export interface ResetUserPasswordPayload {
+  newPassword: string;
 }
 
 export interface AuthSession {

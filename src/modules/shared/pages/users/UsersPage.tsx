@@ -1,18 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Edit, Plus, Power, Trash2 } from 'lucide-react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Edit, Eye, EyeOff, KeyRound, Plus, Power, Users as UsersIcon } from 'lucide-react';
+import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/modules/shared/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/modules/shared/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/modules/shared/components/ui/dialog';
 import { Input } from '@/modules/shared/components/ui/input';
 import { Label } from '@/modules/shared/components/ui/label';
 import { Select } from '@/modules/shared/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/modules/shared/components/ui/tabs';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
+import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
@@ -21,24 +29,64 @@ import { AdminsTab } from '@/modules/super-admin/pages/users/AdminsTab';
 import { SuperAdminsTab } from '@/modules/super-admin/pages/users/SuperAdminsTab';
 import { ROUTES } from '@/config/routes';
 import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
-import { useSites } from '@/modules/admin/queries/siteQueries';
-import { useCreateUser, useDeleteUser, useRoles, useUpdateUser, useUsers } from '@/modules/shared/queries/userQueries';
+import {
+  useCreateUser,
+  useResetUserPassword,
+  useUpdateUser,
+  useUpdateUserStatus,
+  useUser,
+  useUsers,
+} from '@/modules/shared/queries/userQueries';
+import { getUserErrorMessage } from '@/modules/shared/services/userService';
 import { useAppSelector } from '@/redux/hooks';
-import type { EntityStatus, User, UserRoleName } from '@/modules/shared/types';
-import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
-import { formatDate } from '@/modules/shared/utils/formatters';
+import type { UpdateUserPayload, User, UserAccessType } from '@/modules/shared/types';
+import { formatDate, formatDateTime } from '@/modules/shared/utils/formatters';
 
-const userSchema = z.object({
-  fullName: z.string().min(2, 'Full name is required'),
-  username: z.string().min(3, 'Username must be at least 3 characters'),
-  password: z.string().optional(),
-  phone: z.string().min(6, 'Phone number is required'),
-  organizationId: z.string().optional(),
-  role: z.enum(['Super Admin', 'Admin', 'Customer Admin', 'Site Manager', 'Viewer']),
-  status: z.enum(['Active', 'Inactive']),
+const USERNAME_REGEX = /^[a-z0-9._-]+$/;
+
+const createUserSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Name must be at least 2 characters')
+    .max(100, 'Name must be at most 100 characters'),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'Username must be at least 3 characters')
+    .max(30, 'Username must be at most 30 characters')
+    .regex(
+      USERNAME_REGEX,
+      'Username may contain only lowercase letters, numbers, dots, underscores, and hyphens'
+    ),
+  password: z
+    .string()
+    .min(6, 'Password must be at least 6 characters')
+    .max(64, 'Password must be at most 64 characters'),
+  orgId: z.string().min(1, 'Please select an organization'),
+  accessType: z.enum(['ALL', 'SELECTED']),
 });
 
-type UserFormValues = z.infer<typeof userSchema>;
+const editUserSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Name must be at least 2 characters')
+    .max(100, 'Name must be at most 100 characters'),
+  accessType: z.enum(['ALL', 'SELECTED']),
+});
+
+const resetPasswordSchema = z.object({
+  newPassword: z
+    .string()
+    .min(6, 'New password must be at least 6 characters')
+    .max(64, 'New password must be at most 64 characters'),
+});
+
+type CreateUserFormValues = z.infer<typeof createUserSchema>;
+type EditUserFormValues = z.infer<typeof editUserSchema>;
+type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 export function UsersPage({
   panelMode = 'super-admin',
@@ -49,7 +97,7 @@ export function UsersPage({
 }) {
   const currentUser = useAppSelector((s) => s.auth.user);
   const isSuperAdminPanel = panelMode === 'super-admin';
-  const adminOrgId = currentUser?.organizationId ?? '';
+  const adminOrgId = currentUser?.organizationId ?? currentUser?.orgId ?? '';
 
   const [userTab, setUserTab] = useState<'super-admins' | 'admins' | 'org-users'>(
     isSuperAdminPanel ? 'super-admins' : 'org-users'
@@ -59,224 +107,257 @@ export function UsersPage({
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
 
-  const [formOpen, setFormOpen] = useState(defaultOpenAdd);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [pendingEditPayload, setPendingEditPayload] = useState<{
-    id: string;
-    fullName: string;
-    payload: Partial<User>;
-  } | null>(null);
-  const [togglingUser, setTogglingUser] = useState<User | null>(null);
-  const [deletingUser, setDeletingUser] = useState<User | null>(null);
-  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
-  const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
+  const [createOpen, setCreateOpen] = useState(defaultOpenAdd);
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
 
-  const { data: orgsData } = useOrganizations({ pageSize: 100 });
-  const { data: sitesData } = useSites({
-    organizationId: isSuperAdminPanel ? undefined : adminOrgId,
-    pageSize: 100,
-  });
-  const { data: roles = [] } = useRoles();
+  const [editingUserId, setEditingUserId] = useState<string>('');
+  const [pendingEdit, setPendingEdit] = useState<{
+    id: string;
+    name: string;
+    payload: UpdateUserPayload;
+  } | null>(null);
+
+  const [detailUserId, setDetailUserId] = useState<string>('');
+  const [togglingUser, setTogglingUser] = useState<User | null>(null);
+  const [resetPasswordUser, setResetPasswordUser] = useState<User | null>(null);
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
+
+  const { data: orgsData } = useOrganizations({ page: 1, pageSize: 100, status: 'all' });
   const orgs = orgsData?.items ?? [];
-  const sites = sitesData?.items ?? [];
+  const activeOrgs = orgs.filter((o) => o.status === 'Active');
 
   const { data, isLoading, isError, error, refetch } = useUsers({
     page,
-    pageSize: 8,
-    search,
-    organizationId: isSuperAdminPanel ? orgFilter : adminOrgId,
-    status: statusFilter,
+    limit: 10,
+    orgId: isSuperAdminPanel ? (orgFilter === 'ALL' ? undefined : orgFilter) : adminOrgId || undefined,
+    status: statusFilter === 'ALL' ? 'all' : statusFilter.toLowerCase(),
   });
+
+  const detailUserQuery = useUser(detailUserId);
+  const editingUserQuery = useUser(editingUserId);
 
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
-  const deleteUser = useDeleteUser();
+  const updateUserStatus = useUpdateUserStatus();
+  const resetUserPassword = useResetUserPassword();
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    control,
-    formState: { errors },
-  } = useForm<UserFormValues>({
-    resolver: zodResolver(userSchema),
+  const createForm = useForm<CreateUserFormValues>({
+    resolver: zodResolver(createUserSchema),
     defaultValues: {
-      fullName: '',
+      name: '',
       username: '',
       password: '',
-      phone: '',
-      organizationId: isSuperAdminPanel ? 'org-001' : adminOrgId,
-      role: isSuperAdminPanel ? 'Admin' : 'Site Manager',
-      status: 'Active',
+      orgId: isSuperAdminPanel ? (activeOrgs[0]?.id ?? '') : adminOrgId,
+      accessType: 'ALL',
     },
   });
 
-  const watchedOrgId = useWatch({ control, name: 'organizationId' });
-  const watchedRole = useWatch({ control, name: 'role' });
-  const isSuperAdminRole = watchedRole === 'Super Admin';
-  const isAdminRole = watchedRole === 'Admin';
-  const orgSites = sites.filter((s) => s.organizationId === (isSuperAdminPanel ? watchedOrgId : adminOrgId));
+  const editForm = useForm<EditUserFormValues>({
+    resolver: zodResolver(editUserSchema),
+    defaultValues: {
+      name: '',
+      accessType: 'ALL',
+    },
+  });
+
+  const resetPasswordForm = useForm<ResetPasswordFormValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: {
+      newPassword: '',
+    },
+  });
+
+  useEffect(() => {
+    if (editingUserQuery.data) {
+      editForm.reset({
+        name: editingUserQuery.data.name ?? editingUserQuery.data.fullName,
+        accessType: editingUserQuery.data.accessType ?? 'ALL',
+      });
+    }
+  }, [editingUserQuery.data, editForm]);
 
   const openCreateModal = () => {
-    setEditingUser(null);
-    setSelectedSiteIds([]);
-    reset({
-      fullName: '',
+    setShowCreatePassword(false);
+    createForm.reset({
+      name: '',
       username: '',
       password: '',
-      phone: '',
-      organizationId: isSuperAdminPanel ? (orgs[0]?.id ?? 'org-001') : adminOrgId,
-      role: isSuperAdminPanel ? 'Admin' : 'Site Manager',
-      status: 'Active',
+      orgId: isSuperAdminPanel ? (activeOrgs[0]?.id ?? '') : adminOrgId,
+      accessType: 'ALL',
     });
-    setFormOpen(true);
+    setCreateOpen(true);
   };
 
   const openEditModal = (u: User) => {
-    setEditingUser(u);
-    setSelectedSiteIds(u.assignedSiteIds);
-    reset({
-      fullName: u.fullName,
-      username: u.username,
-      password: '',
-      phone: u.phone,
-      organizationId: isSuperAdminPanel ? u.organizationId : adminOrgId,
-      role: u.role,
-      status: u.status,
+    setPendingEdit(null);
+    editForm.reset({
+      name: u.name ?? u.fullName,
+      accessType: u.accessType ?? 'ALL',
     });
-    setFormOpen(true);
+    setEditingUserId(u.id);
   };
 
-  const toggleSiteSelection = (siteId: string) => {
-    setSelectedSiteIds((prev) =>
-      prev.includes(siteId) ? prev.filter((id) => id !== siteId) : [...prev, siteId]
-    );
+  const openResetPasswordModal = (u: User) => {
+    setShowResetPassword(false);
+    resetPasswordForm.reset({ newPassword: '' });
+    setResetPasswordUser(u);
   };
 
-  const onSubmit = async (values: UserFormValues) => {
-    if (!editingUser && (!values.password || values.password.length < 6)) {
-      toast.error('Password must be at least 6 characters for a new user.');
-      return;
-    }
-    if (!isSuperAdminPanel && (values.role === 'Super Admin' || values.role === 'Admin')) {
-      toast.error('Organization Admins can only create or modify standard User roles.');
-      return;
-    }
-
-    const orgIdValue = isSuperAdminRole
-      ? ''
-      : isSuperAdminPanel
-      ? values.organizationId || (orgs[0]?.id ?? '')
-      : adminOrgId;
-    const siteIdsValue = isSuperAdminRole || isAdminRole ? [] : selectedSiteIds;
-
-    const matchedRole = roles.find((r) => r.name === values.role);
-    const permissions = matchedRole?.permissions ?? ['cameras:view', 'monitoring:view'];
-
-    if (editingUser) {
-      const updatePayload: Partial<User> = {
-        fullName: values.fullName,
-        username: values.username,
-        phone: values.phone,
-        organizationId: orgIdValue,
-        role: values.role,
-        status: values.status,
-        assignedSiteIds: siteIdsValue,
-        permissions,
-      };
-      if (values.password && values.password.trim()) {
-        updatePayload.password = values.password;
-      }
-      setPendingEditPayload({
-        id: editingUser.id,
-        fullName: values.fullName,
-        payload: updatePayload,
-      });
+  const onCreateSubmit = async (values: CreateUserFormValues) => {
+    if (createUser.isPending) return;
+    const resolvedOrgId = isSuperAdminPanel ? values.orgId : adminOrgId;
+    if (!resolvedOrgId) {
+      toast.error('Please select a valid organization.');
       return;
     }
 
     try {
       await createUser.mutateAsync({
-        fullName: values.fullName,
-        username: values.username,
+        name: values.name.trim(),
+        username: values.username.trim().toLowerCase(),
         password: values.password,
-        phone: values.phone,
-        organizationId: orgIdValue,
-        role: values.role,
-        status: values.status,
-        assignedSiteIds: siteIdsValue,
-        assignedCameraIds: [],
-        permissions,
+        orgId: resolvedOrgId,
+        accessType: values.accessType as UserAccessType,
       });
-      setFormOpen(false);
+      setCreateOpen(false);
+      createForm.reset();
       setSuccessInfo({
         title: 'User Created',
-        message: `"${values.fullName}" has been created successfully.`,
+        message: `"${values.name.trim()}" has been created successfully.`,
       });
     } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Unable to save user.'));
+      toast.error(getUserErrorMessage(err, 'Unable to create user.'));
     }
   };
 
+  const onEditSubmit = (values: EditUserFormValues) => {
+    if (!editingUserQuery.data) return;
+    const loaded = editingUserQuery.data;
+    const payload: UpdateUserPayload = {};
+    const trimmedName = values.name.trim();
+
+    if (trimmedName !== (loaded.name ?? loaded.fullName)) {
+      payload.name = trimmedName;
+    }
+    if (values.accessType !== (loaded.accessType ?? 'ALL')) {
+      payload.accessType = values.accessType;
+    }
+
+    if (Object.keys(payload).length === 0) {
+      toast.info('No changes to save.');
+      return;
+    }
+
+    setPendingEdit({
+      id: loaded.id,
+      name: trimmedName,
+      payload,
+    });
+  };
+
   const confirmEdit = async () => {
-    if (!pendingEditPayload) return;
+    if (!pendingEdit || updateUser.isPending) return;
     try {
       await updateUser.mutateAsync({
-        id: pendingEditPayload.id,
-        payload: pendingEditPayload.payload,
+        id: pendingEdit.id,
+        payload: pendingEdit.payload,
       });
-      const name = pendingEditPayload.fullName;
-      setPendingEditPayload(null);
-      setFormOpen(false);
+      const updatedName = pendingEdit.name;
+      setPendingEdit(null);
+      setEditingUserId('');
       setSuccessInfo({
         title: 'User Updated',
-        message: `"${name}" has been updated successfully.`,
+        message: `"${updatedName}" has been updated successfully.`,
       });
     } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Unable to save user.'));
+      setPendingEdit(null);
+      toast.error(getUserErrorMessage(err, 'Unable to update user.'));
     }
   };
 
   const confirmToggleStatus = async () => {
-    if (!togglingUser) return;
-    const nextStatus: EntityStatus = togglingUser.status === 'Active' ? 'Inactive' : 'Active';
+    if (!togglingUser || updateUserStatus.isPending) return;
+    const currentIsActive = togglingUser.isActive ?? togglingUser.status === 'Active';
+    const nextIsActive = !currentIsActive;
     try {
-      await updateUser.mutateAsync({ id: togglingUser.id, payload: { status: nextStatus } });
-      const name = togglingUser.fullName;
+      await updateUserStatus.mutateAsync({
+        id: togglingUser.id,
+        payload: { isActive: nextIsActive },
+      });
+      const name = togglingUser.name ?? togglingUser.fullName;
       setTogglingUser(null);
       setSuccessInfo({
         title: 'User Status Updated',
-        message: `"${name}" is now ${nextStatus}.`,
+        message: `"${name}" is now ${nextIsActive ? 'Active' : 'Inactive'}.`,
       });
     } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Unable to update user status.'));
+      setTogglingUser(null);
+      toast.error(getUserErrorMessage(err, 'Unable to update user status.'));
     }
   };
 
-  const visibleUsers = (data?.items ?? []).filter(
-    (u) => isSuperAdminPanel || (u.role !== 'Super Admin' && u.role !== 'Admin')
-  );
+  const onResetPasswordSubmit = async (values: ResetPasswordFormValues) => {
+    if (!resetPasswordUser || resetUserPassword.isPending) return;
+    try {
+      const result = await resetUserPassword.mutateAsync({
+        id: resetPasswordUser.id,
+        payload: { newPassword: values.newPassword },
+      });
+      const userName = resetPasswordUser.name ?? resetPasswordUser.fullName;
+      resetPasswordForm.reset({ newPassword: '' });
+      setResetPasswordUser(null);
+      setSuccessInfo({
+        title: 'Password Reset',
+        message: result?.message || `Password for "${userName}" has been reset successfully.`,
+      });
+    } catch (err) {
+      toast.error(getUserErrorMessage(err, 'Unable to reset user password.'));
+    }
+  };
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleUsers = (data?.items ?? []).filter((u) => {
+    if (!normalizedSearch) return true;
+    const displayName = u.name ?? u.fullName;
+    return (
+      displayName.toLowerCase().includes(normalizedSearch) ||
+      u.username.toLowerCase().includes(normalizedSearch) ||
+      u.role.toLowerCase().includes(normalizedSearch) ||
+      (u.org?.name ?? u.organizationName ?? '').toLowerCase().includes(normalizedSearch)
+    );
+  });
 
   const columns: ColumnDef<User>[] = [
     {
-      key: 'fullName',
+      key: 'name',
       header: 'User',
       render: (u) => (
         <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#123B32]/10 text-[#123B32]">
+            <UsersIcon className="h-4 w-4" />
+          </div>
           <div>
-            <p className="font-semibold text-slate-900">{u.fullName}</p>
+            <p className="font-semibold text-slate-900">{u.name ?? u.fullName}</p>
             <p className="text-xs text-slate-500">@{u.username}</p>
           </div>
         </div>
       ),
     },
     {
-      key: 'organizationName',
+      key: 'org',
       header: 'Organization',
       render: (u) => (
-        <span className="text-xs text-slate-700">
-          {u.role === 'Super Admin' ? 'Platform Global' : u.organizationName}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-slate-700">
+            {u.org?.name ?? u.organizationName ?? '—'}
+          </span>
+          {u.org && !u.org.isActive && (
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+              Inactive
+            </span>
+          )}
+        </div>
       ),
     },
     {
@@ -289,13 +370,11 @@ export function UsersPage({
       ),
     },
     {
-      key: 'assignedSiteIds',
-      header: 'Assigned Sites',
+      key: 'accessType',
+      header: 'Access Type',
       render: (u) => (
-        <span className="text-xs text-slate-600">
-          {u.role === 'Super Admin' || u.role === 'Admin'
-            ? 'Organization-wide'
-            : `${u.assignedSiteIds.length} sites`}
+        <span className="inline-flex rounded-[6px] border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
+          {u.accessType ?? 'ALL'}
         </span>
       ),
     },
@@ -303,6 +382,15 @@ export function UsersPage({
       key: 'status',
       header: 'Status',
       render: (u) => <StatusBadge status={u.status} />,
+    },
+    {
+      key: 'lastLoginAt',
+      header: 'Last Login',
+      render: (u) => (
+        <span className="text-xs text-slate-500">
+          {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Never'}
+        </span>
+      ),
     },
     {
       key: 'createdAt',
@@ -313,39 +401,95 @@ export function UsersPage({
       key: 'actions',
       header: 'Actions',
       render: (u) => (
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEditModal(u)}>
-            <Edit className="h-4 w-4" />
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="View details"
+            onClick={() => setDetailUserId(u.id)}
+          >
+            <Eye className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setTogglingUser(u)}>
-            <Power className="h-4 w-4" />
+          <Button variant="ghost" size="icon" title="Edit user" onClick={() => openEditModal(u)}>
+            <Edit className="h-4 w-4" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="text-red-600 hover:bg-red-50 hover:text-red-700"
-            onClick={() => setDeletingUser(u)}
+            title="Reset password"
+            onClick={() => openResetPasswordModal(u)}
           >
-            <Trash2 className="h-4 w-4" />
+            <KeyRound className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            title={u.isActive ? 'Deactivate' : 'Activate'}
+            disabled={updateUserStatus.isPending}
+            onClick={() => setTogglingUser(u)}
+          >
+            <Power className="h-4 w-4" />
           </Button>
         </div>
       ),
     },
   ];
 
-  const roleOptions: Array<{ label: UserRoleName; value: UserRoleName }> = isSuperAdminPanel
-    ? [
-        { label: 'Super Admin', value: 'Super Admin' },
-        { label: 'Admin', value: 'Admin' },
-        { label: 'Customer Admin', value: 'Customer Admin' },
-        { label: 'Site Manager', value: 'Site Manager' },
-        { label: 'Viewer', value: 'Viewer' },
-      ]
-    : [
-        { label: 'Customer Admin', value: 'Customer Admin' },
-        { label: 'Site Manager', value: 'Site Manager' },
-        { label: 'Viewer', value: 'Viewer' },
-      ];
+  const renderOrgUsersSection = () => (
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search loaded users by name, username, or organization..."
+          className="w-full sm:max-w-sm"
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          {isSuperAdminPanel && (
+            <FilterDropdown
+              value={orgFilter}
+              onChange={(v) => {
+                setOrgFilter(v);
+                setPage(1);
+              }}
+              allLabel="All Organizations"
+              options={orgs.map((o) => ({ label: o.name, value: o.id }))}
+              className="w-44"
+            />
+          )}
+          <FilterDropdown
+            value={statusFilter}
+            onChange={(v) => {
+              setStatusFilter(v);
+              setPage(1);
+            }}
+            allLabel="All Statuses"
+            options={[
+              { label: 'Active', value: 'active' },
+              { label: 'Inactive', value: 'inactive' },
+            ]}
+            className="w-36"
+          />
+        </div>
+      </div>
+
+      <DataTable
+        data={visibleUsers}
+        columns={columns}
+        keyExtractor={(u) => u.id}
+        isLoading={isLoading}
+        isError={isError}
+        errorMessage={getUserErrorMessage(error, 'Unable to load users.')}
+        onRetry={() => void refetch()}
+        page={data?.page ?? page}
+        pageSize={data?.pageSize ?? 10}
+        total={data?.total ?? 0}
+        totalPages={data?.totalPages ?? 1}
+        onPageChange={setPage}
+        onRowClick={(u) => setDetailUserId(u.id)}
+      />
+    </div>
+  );
 
   return (
     <div className="space-y-5">
@@ -354,7 +498,7 @@ export function UsersPage({
         description={
           isSuperAdminPanel
             ? 'Create platform Super Admins, Organization Admins, and standard Users.'
-            : 'Create and assign monitoring users to sites within your organization.'
+            : 'Create and manage monitoring users within your organization.'
         }
         breadcrumbs={[
           {
@@ -393,203 +537,352 @@ export function UsersPage({
             <AdminsTab />
           </TabsContent>
 
-          <TabsContent value="org-users" className="mt-0 space-y-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <SearchInput
-                value={search}
-                onChange={(v) => {
-                  setSearch(v);
-                  setPage(1);
-                }}
-                placeholder="Search users by name, username, or role..."
-                className="w-full sm:max-w-sm"
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <FilterDropdown
-                  value={orgFilter}
-                  onChange={(v) => {
-                    setOrgFilter(v);
-                    setPage(1);
-                  }}
-                  allLabel="All Organizations"
-                  options={orgs.map((o) => ({ label: o.name, value: o.id }))}
-                  className="w-44"
-                />
-                <FilterDropdown
-                  value={statusFilter}
-                  onChange={(v) => {
-                    setStatusFilter(v);
-                    setPage(1);
-                  }}
-                  allLabel="All Statuses"
-                  options={[
-                    { label: 'Active', value: 'Active' },
-                    { label: 'Inactive', value: 'Inactive' },
-                  ]}
-                  className="w-36"
-                />
-              </div>
-            </div>
-
-            <DataTable
-              data={visibleUsers}
-              columns={columns}
-              keyExtractor={(u) => u.id}
-              isLoading={isLoading}
-              isError={isError}
-              errorMessage={getReadableErrorMessage(error, 'Unable to load users.')}
-              onRetry={() => void refetch()}
-              page={data?.page ?? page}
-              pageSize={data?.pageSize ?? 8}
-              total={data?.total ?? 0}
-              totalPages={data?.totalPages ?? 1}
-              onPageChange={setPage}
-            />
+          <TabsContent value="org-users" className="mt-0">
+            {renderOrgUsersSection()}
           </TabsContent>
         </Tabs>
       ) : (
-        <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <SearchInput
-              value={search}
-              onChange={(v) => {
-                setSearch(v);
-                setPage(1);
-              }}
-              placeholder="Search users by name, username, or role..."
-              className="w-full sm:max-w-sm"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <FilterDropdown
-                value={statusFilter}
-                onChange={(v) => {
-                  setStatusFilter(v);
-                  setPage(1);
-                }}
-                allLabel="All Statuses"
-                options={[
-                  { label: 'Active', value: 'Active' },
-                  { label: 'Inactive', value: 'Inactive' },
-                ]}
-                className="w-36"
-              />
-            </div>
-          </div>
-
-          <DataTable
-            data={visibleUsers}
-            columns={columns}
-            keyExtractor={(u) => u.id}
-            isLoading={isLoading}
-            isError={isError}
-            errorMessage={getReadableErrorMessage(error, 'Unable to load users.')}
-            onRetry={() => void refetch()}
-            page={data?.page ?? page}
-            pageSize={data?.pageSize ?? 8}
-            total={data?.total ?? 0}
-            totalPages={data?.totalPages ?? 1}
-            onPageChange={setPage}
-          />
-        </>
+        renderOrgUsersSection()
       )}
 
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+      {/* Create User Modal */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editingUser ? 'Edit User' : 'Add User'}</DialogTitle>
+            <DialogTitle>Add User</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+          <form onSubmit={createForm.handleSubmit(onCreateSubmit)} className="space-y-3.5">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Full Name</Label>
-                <Input {...register('fullName')} />
-                {errors.fullName && <p className="text-xs text-red-600">{errors.fullName.message}</p>}
+                <Input placeholder="e.g. Mall Operator" {...createForm.register('name')} />
+                {createForm.formState.errors.name && (
+                  <p className="text-xs text-red-600">
+                    {createForm.formState.errors.name.message}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
-                <Label>Phone</Label>
-                <Input {...register('phone')} />
+                <Label>Username</Label>
+                <Input placeholder="e.g. operator1" {...createForm.register('username')} />
+                {createForm.formState.errors.username && (
+                  <p className="text-xs text-red-600">
+                    {createForm.formState.errors.username.message}
+                  </p>
+                )}
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Password</Label>
+              <div className="relative">
+                <Input
+                  type={showCreatePassword ? 'text' : 'password'}
+                  placeholder="Min 6 characters"
+                  className="pr-10"
+                  {...createForm.register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCreatePassword((p) => !p)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showCreatePassword ? 'Hide password' : 'Show password'}
+                >
+                  {showCreatePassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {createForm.formState.errors.password && (
+                <p className="text-xs text-red-600">
+                  {createForm.formState.errors.password.message}
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Username</Label>
-                <Input placeholder="e.g. john.doe" {...register('username')} />
-                {errors.username && <p className="text-xs text-red-600">{errors.username.message}</p>}
-              </div>
-              <div className="space-y-1.5">
-                <Label>{editingUser ? 'New Password (optional)' : 'Password'}</Label>
-                <Input
-                  type="password"
-                  placeholder={editingUser ? 'Leave blank to keep current' : 'Min 6 characters'}
-                  {...register('password')}
-                />
-                {errors.password && <p className="text-xs text-red-600">{errors.password.message}</p>}
-              </div>
-            </div>
-
-            <div
-              className={`grid grid-cols-1 gap-3 ${
-                !isSuperAdminPanel || isSuperAdminRole ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
-              }`}
-            >
-              {isSuperAdminPanel && !isSuperAdminRole && (
+              {isSuperAdminPanel && (
                 <div className="space-y-1.5">
                   <Label>Organization</Label>
                   <Select
-                    options={orgs.map((o) => ({ label: o.name, value: o.id }))}
-                    {...register('organizationId')}
+                    options={[
+                      { label: 'Select organization', value: '' },
+                      ...activeOrgs.map((o) => ({ label: o.name, value: o.id })),
+                    ]}
+                    {...createForm.register('orgId')}
                   />
+                  {createForm.formState.errors.orgId && (
+                    <p className="text-xs text-red-600">
+                      {createForm.formState.errors.orgId.message}
+                    </p>
+                  )}
                 </div>
               )}
               <div className="space-y-1.5">
-                <Label>Role</Label>
-                <Select options={roleOptions} {...register('role')} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Status</Label>
+                <Label>Access Type</Label>
                 <Select
                   options={[
-                    { label: 'Active', value: 'Active' },
-                    { label: 'Inactive', value: 'Inactive' },
+                    { label: 'All Sites (ALL)', value: 'ALL' },
+                    { label: 'Selected Sites (SELECTED)', value: 'SELECTED' },
                   ]}
-                  {...register('status')}
+                  {...createForm.register('accessType')}
                 />
+                {createForm.formState.errors.accessType && (
+                  <p className="text-xs text-red-600">
+                    {createForm.formState.errors.accessType.message}
+                  </p>
+                )}
               </div>
             </div>
 
-            {!isSuperAdminRole && !isAdminRole && (
-              <div className="space-y-1.5">
-                <Label>Assign Sites</Label>
-                <div className="max-h-32 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-2 space-y-1">
-                  {orgSites.length ? (
-                    orgSites.map((site) => (
-                      <label
-                        key={site.id}
-                        className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedSiteIds.includes(site.id)}
-                          onChange={() => toggleSiteSelection(site.id)}
-                          className="rounded border-slate-300"
-                        />
-                        <span>{site.name}</span>
-                      </label>
-                    ))
-                  ) : (
-                    <p className="text-xs text-slate-400">No sites available for this organization.</p>
-                  )}
-                </div>
-              </div>
-            )}
-
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={createUser.isPending || updateUser.isPending}>
-                {editingUser ? 'Save Changes' : 'Create User'}
+              <Button type="submit" disabled={createUser.isPending}>
+                {createUser.isPending ? 'Creating...' : 'Create User'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit User Modal */}
+      <Dialog
+        open={Boolean(editingUserId)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingUserId('');
+            setPendingEdit(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit User</DialogTitle>
+          </DialogHeader>
+          {editingUserQuery.isLoading ? (
+            <LoadingSkeleton rows={4} />
+          ) : editingUserQuery.isError || !editingUserQuery.data ? (
+            <ErrorState
+              message={getUserErrorMessage(
+                editingUserQuery.error,
+                'Unable to load user details for editing.'
+              )}
+              onRetry={() => void editingUserQuery.refetch()}
+            />
+          ) : (
+            <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-3.5">
+              <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-slate-600 space-y-1">
+                <p>
+                  <span className="font-medium text-slate-800">Username:</span> @
+                  {editingUserQuery.data.username}
+                </p>
+                <p>
+                  <span className="font-medium text-slate-800">Organization:</span>{' '}
+                  {editingUserQuery.data.org?.name ??
+                    editingUserQuery.data.organizationName ??
+                    '—'}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Full Name</Label>
+                <Input {...editForm.register('name')} />
+                {editForm.formState.errors.name && (
+                  <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Access Type</Label>
+                <Select
+                  options={[
+                    { label: 'All Sites (ALL)', value: 'ALL' },
+                    { label: 'Selected Sites (SELECTED)', value: 'SELECTED' },
+                  ]}
+                  {...editForm.register('accessType')}
+                />
+                {editForm.formState.errors.accessType && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.accessType.message}
+                  </p>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setEditingUserId('')}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={updateUser.isPending}>
+                  {updateUser.isPending ? 'Saving...' : 'Save Changes'}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* User Details Modal */}
+      <Dialog
+        open={Boolean(detailUserId)}
+        onOpenChange={(open) => !open && setDetailUserId('')}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>User Details</DialogTitle>
+          </DialogHeader>
+          {detailUserQuery.isLoading ? (
+            <LoadingSkeleton rows={4} />
+          ) : detailUserQuery.isError || !detailUserQuery.data ? (
+            <ErrorState
+              message={getUserErrorMessage(
+                detailUserQuery.error,
+                'Unable to load user details.'
+              )}
+              onRetry={() => void detailUserQuery.refetch()}
+            />
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+                <div>
+                  <p className="text-base font-semibold text-slate-900">
+                    {detailUserQuery.data.name ?? detailUserQuery.data.fullName}
+                  </p>
+                  <p className="text-xs text-slate-500">@{detailUserQuery.data.username}</p>
+                </div>
+                <StatusBadge status={detailUserQuery.data.status} />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5">
+                  <p className="text-slate-500">Role</p>
+                  <p className="mt-0.5 font-medium text-slate-900">{detailUserQuery.data.role}</p>
+                </div>
+                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5">
+                  <p className="text-slate-500">Access Type</p>
+                  <p className="mt-0.5 font-medium text-slate-900">
+                    {detailUserQuery.data.accessType ?? 'ALL'}
+                  </p>
+                </div>
+                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5 col-span-2">
+                  <p className="text-slate-500">Organization</p>
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <span className="font-medium text-slate-900">
+                      {detailUserQuery.data.org?.name ??
+                        detailUserQuery.data.organizationName ??
+                        '—'}
+                    </span>
+                    {detailUserQuery.data.org && (
+                      <StatusBadge
+                        status={detailUserQuery.data.org.isActive ? 'Active' : 'Inactive'}
+                      />
+                    )}
+                  </div>
+                </div>
+                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5">
+                  <p className="text-slate-500">Last Login</p>
+                  <p className="mt-0.5 font-medium text-slate-900">
+                    {detailUserQuery.data.lastLoginAt
+                      ? formatDateTime(detailUserQuery.data.lastLoginAt)
+                      : 'Never'}
+                  </p>
+                </div>
+                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5">
+                  <p className="text-slate-500">Created At</p>
+                  <p className="mt-0.5 font-medium text-slate-900">
+                    {formatDateTime(detailUserQuery.data.createdAt)}
+                  </p>
+                </div>
+                {detailUserQuery.data.updatedAt && (
+                  <div className="rounded-[8px] border border-[#E2E8F0] p-2.5 col-span-2">
+                    <p className="text-slate-500">Last Updated</p>
+                    <p className="mt-0.5 font-medium text-slate-900">
+                      {formatDateTime(detailUserQuery.data.updatedAt)}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setDetailUserId('')}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Reset Password Modal */}
+      <Dialog
+        open={Boolean(resetPasswordUser)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setResetPasswordUser(null);
+            resetPasswordForm.reset({ newPassword: '' });
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset User Password</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={resetPasswordForm.handleSubmit(onResetPasswordSubmit)}
+            className="space-y-3.5"
+          >
+            <p className="text-xs text-slate-600">
+              Set a new password for{' '}
+              <span className="font-semibold text-slate-900">
+                {resetPasswordUser?.name ?? resetPasswordUser?.fullName}
+              </span>{' '}
+              (@{resetPasswordUser?.username}).
+            </p>
+            <div className="space-y-1.5">
+              <Label>New Password</Label>
+              <div className="relative">
+                <Input
+                  type={showResetPassword ? 'text' : 'password'}
+                  placeholder="Enter new password (min 6 characters)"
+                  className="pr-10"
+                  {...resetPasswordForm.register('newPassword')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPassword((p) => !p)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showResetPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {resetPasswordForm.formState.errors.newPassword && (
+                <p className="text-xs text-red-600">
+                  {resetPasswordForm.formState.errors.newPassword.message}
+                </p>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setResetPasswordUser(null);
+                  resetPasswordForm.reset({ newPassword: '' });
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={resetUserPassword.isPending}>
+                {resetUserPassword.isPending ? 'Resetting...' : 'Reset Password'}
               </Button>
             </DialogFooter>
           </form>
@@ -597,10 +890,10 @@ export function UsersPage({
       </Dialog>
 
       <ConfirmDialog
-        open={Boolean(pendingEditPayload)}
-        onOpenChange={(open) => !open && setPendingEditPayload(null)}
+        open={Boolean(pendingEdit)}
+        onOpenChange={(open) => !open && setPendingEdit(null)}
         title="Confirm User Update"
-        description={`Are you sure you want to save changes to "${pendingEditPayload?.fullName}"?`}
+        description={`Are you sure you want to save changes to "${pendingEdit?.name}"?`}
         confirmLabel="Save Changes"
         variant="warning"
         isLoading={updateUser.isPending}
@@ -612,31 +905,16 @@ export function UsersPage({
         onOpenChange={(open) => !open && setTogglingUser(null)}
         title="Confirm User Status Change"
         description={`Are you sure you want to ${
-          togglingUser?.status === 'Active' ? 'deactivate' : 'activate'
-        } "${togglingUser?.fullName}"?`}
-        confirmLabel={togglingUser?.status === 'Active' ? 'Deactivate' : 'Activate'}
+          (togglingUser?.isActive ?? togglingUser?.status === 'Active') ? 'deactivate' : 'activate'
+        } "${togglingUser?.name ?? togglingUser?.fullName}"?`}
+        confirmLabel={
+          (togglingUser?.isActive ?? togglingUser?.status === 'Active')
+            ? 'Deactivate'
+            : 'Activate'
+        }
         variant="warning"
-        isLoading={updateUser.isPending}
+        isLoading={updateUserStatus.isPending}
         onConfirm={confirmToggleStatus}
-      />
-
-      <ConfirmDialog
-        open={Boolean(deletingUser)}
-        onOpenChange={(open) => !open && setDeletingUser(null)}
-        title="Delete User"
-        description={`Are you sure you want to remove "${deletingUser?.fullName}"?`}
-        confirmLabel="Delete"
-        isLoading={deleteUser.isPending}
-        onConfirm={async () => {
-          if (!deletingUser) return;
-          const name = deletingUser.fullName;
-          await deleteUser.mutateAsync(deletingUser.id);
-          setDeletingUser(null);
-          setSuccessInfo({
-            title: 'User Deleted',
-            message: `"${name}" has been deleted.`,
-          });
-        }}
       />
 
       <SuccessDialog

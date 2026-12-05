@@ -75,13 +75,12 @@ export const API_CONFIG = {
       updateStatus: (id: string) => `/api/admins/${id}/status`,
     },
     USERS: {
-      list: '/users', // pending backend confirmation
-      details: (id: string) => `/users/${id}`,
-      create: '/users',
-      update: (id: string) => `/users/${id}`,
-      delete: (id: string) => `/users/${id}`,
-      permissions: (id: string) => `/users/${id}/permissions`,
-      roles: '/roles',
+      list: '/api/users',
+      details: (id: string) => `/api/users/${id}`,
+      create: '/api/users',
+      update: (id: string) => `/api/users/${id}`,
+      updateStatus: (id: string) => `/api/users/${id}/status`,
+      resetPassword: (id: string) => `/api/users/${id}/password`,
     },
     ANALYTICS: {
       dashboard: '/analytics/dashboard', // pending backend confirmation
