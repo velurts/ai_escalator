@@ -254,9 +254,6 @@ export function CamerasPage({
       sortable: true,
       render: (c) => (
         <div className="flex items-center gap-2.5 min-w-[210px]">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#123B32]/10 text-[#123B32]">
-            <CameraIcon className="h-4 w-4" />
-          </div>
           <div className="min-w-0">
             <p className="font-semibold text-slate-900 whitespace-nowrap">{c.name}</p>
             <p className="text-xs text-slate-500 whitespace-nowrap">{c.referenceId}</p>

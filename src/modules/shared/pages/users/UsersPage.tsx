@@ -220,9 +220,6 @@ export function UsersPage({
       header: 'User',
       render: (u) => (
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#123B32]/10 text-[#123B32]">
-            <UserCheck className="h-4 w-4" />
-          </div>
           <div>
             <p className="font-semibold text-slate-900">{u.fullName}</p>
             <p className="text-xs text-slate-500">@{u.username}</p>

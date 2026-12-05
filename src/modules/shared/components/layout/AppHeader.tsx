@@ -69,57 +69,6 @@ export function AppHeader({ settingsPath }: AppHeaderProps) {
       </div>
 
       <div className="flex items-center gap-2">
-        {/* Notifications Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => {
-              setNotifOpen((p) => !p);
-              setProfileOpen(false);
-            }}
-            className="relative rounded-[8px] p-2 text-slate-600 hover:bg-slate-100 cursor-pointer"
-            aria-label="Notifications"
-          >
-            <Bell className="h-5 w-5" />
-            {unreadCount > 0 && (
-              <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">
-                {unreadCount}
-              </span>
-            )}
-          </button>
-
-          {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 rounded-[12px] border border-[#E2E8F0] bg-white shadow-lg z-50">
-              <div className="flex items-center justify-between border-b border-[#E2E8F0] px-4 py-3">
-                <span className="text-xs font-semibold text-slate-900">Notifications</span>
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => markAllRead.mutate()}
-                    className="text-[11px] font-medium text-[#16A36A] hover:underline cursor-pointer"
-                  >
-                    Mark all read
-                  </button>
-                )}
-              </div>
-              <div className="max-h-72 overflow-y-auto divide-y divide-[#E2E8F0]">
-                {notifications.slice(0, 5).map((n) => (
-                  <div
-                    key={n.id}
-                    className={`p-3 text-xs ${!n.read ? 'bg-emerald-50/40' : ''}`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="font-semibold text-slate-900 truncate">{n.title}</span>
-                    </div>
-                    <p className="text-slate-600 line-clamp-2">{n.message}</p>
-                    <p className="mt-1 text-[10px] text-slate-400">{formatRelativeTime(n.createdAt)}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
         {/* Profile Dropdown */}
         <div className="relative">
           <button

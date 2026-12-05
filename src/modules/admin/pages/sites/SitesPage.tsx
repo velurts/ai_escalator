@@ -185,9 +185,6 @@ export function SitesPage({
       header: 'Site',
       render: (s) => (
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#0EA5E9]/10 text-[#0EA5E9]">
-            <MapPin className="h-4 w-4" />
-          </div>
           <div>
             <p className="font-semibold text-slate-900">{s.name}</p>
             <p className="text-xs text-slate-500">{s.organizationName}</p>

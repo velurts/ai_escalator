@@ -185,9 +185,6 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       sortable: true,
       render: (org) => (
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#123B32]/10 text-[#123B32]">
-            <Building2 className="h-4 w-4" />
-          </div>
           <div>
             <p className="font-semibold text-slate-900">{org.name}</p>
             <p className="text-xs text-slate-500">{org.id}</p>
@@ -215,7 +212,6 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         const count = getOrgSiteCount(org.id);
         return (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-            <MapPin className="h-3.5 w-3.5 text-slate-400" />
             {count} {count === 1 ? 'Site' : 'Sites'}
           </span>
         );
