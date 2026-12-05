@@ -6,7 +6,7 @@ import { env } from './env';
  * Update paths here when backend API documentation is finalized.
  */
 export const API_CONFIG = {
-  baseURL: env.apiBaseUrl,
+  baseURL: import.meta.env.DEV ? '/' : env.apiBaseUrl,
   timeoutMs: 15000,
   endpoints: {
     AUTH: {

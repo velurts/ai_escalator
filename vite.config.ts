@@ -6,7 +6,10 @@ import { defineConfig, loadEnv } from 'vite';
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const backendUrl = env.VITE_BACKEND_URL || 'https://x5qv56x4-5000.inc1.devtunnels.ms';
+  const rawApiBaseUrl = (env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  const apiProxyTarget = /^https?:\/\//i.test(rawApiBaseUrl)
+    ? rawApiBaseUrl
+    : 'http://localhost:5000';
 
   return {
     plugins: [react(), tailwindcss()],
@@ -18,7 +21,7 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '/api': {
-          target: backendUrl,
+          target: apiProxyTarget,
           changeOrigin: true,
           secure: false,
         },
