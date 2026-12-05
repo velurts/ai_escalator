@@ -66,6 +66,14 @@ export const API_CONFIG = {
       update: (id: string) => `/api/super-admins/${id}`,
       updateStatus: (id: string) => `/api/super-admins/${id}/status`,
     },
+    ADMINS: {
+      list: '/api/admins',
+      details: (id: string) => `/api/admins/${id}`,
+      create: '/api/admins',
+      update: (id: string) => `/api/admins/${id}`,
+      updateOrganizations: (id: string) => `/api/admins/${id}/organizations`,
+      updateStatus: (id: string) => `/api/admins/${id}/status`,
+    },
     USERS: {
       list: '/users', // pending backend confirmation
       details: (id: string) => `/users/${id}`,

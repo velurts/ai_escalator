@@ -17,6 +17,7 @@ import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
+import { AdminsTab } from '@/modules/super-admin/pages/users/AdminsTab';
 import { SuperAdminsTab } from '@/modules/super-admin/pages/users/SuperAdminsTab';
 import { ROUTES } from '@/config/routes';
 import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
@@ -50,7 +51,7 @@ export function UsersPage({
   const isSuperAdminPanel = panelMode === 'super-admin';
   const adminOrgId = currentUser?.organizationId ?? '';
 
-  const [userTab, setUserTab] = useState<'super-admins' | 'org-users'>(
+  const [userTab, setUserTab] = useState<'super-admins' | 'admins' | 'org-users'>(
     isSuperAdminPanel ? 'super-admins' : 'org-users'
   );
   const [search, setSearch] = useState('');
@@ -375,16 +376,21 @@ export function UsersPage({
       {isSuperAdminPanel ? (
         <Tabs
           value={userTab}
-          onValueChange={(v) => setUserTab(v as 'super-admins' | 'org-users')}
+          onValueChange={(v) => setUserTab(v as 'super-admins' | 'admins' | 'org-users')}
           className="space-y-4"
         >
           <TabsList>
             <TabsTrigger value="super-admins">Super Admins</TabsTrigger>
+            <TabsTrigger value="admins">Admins</TabsTrigger>
             <TabsTrigger value="org-users">Organization Users</TabsTrigger>
           </TabsList>
 
           <TabsContent value="super-admins" className="mt-0">
             <SuperAdminsTab />
+          </TabsContent>
+
+          <TabsContent value="admins" className="mt-0">
+            <AdminsTab />
           </TabsContent>
 
           <TabsContent value="org-users" className="mt-0 space-y-5">

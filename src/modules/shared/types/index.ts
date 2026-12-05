@@ -172,6 +172,26 @@ export interface SuperAdmin {
   updatedAt: string;
 }
 
+export interface AdminOrganizationSummary {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface AdminAccount {
+  id: string;
+  name: string;
+  username: string;
+  role: string;
+  orgId: string | null;
+  isActive: boolean;
+  status: EntityStatus;
+  lastLoginAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  organizations: AdminOrganizationSummary[];
+}
+
 export interface User {
   id: string;
   fullName: string;
