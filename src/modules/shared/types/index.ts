@@ -159,6 +159,19 @@ export interface Role {
   isSystemRole: boolean;
 }
 
+export interface SuperAdmin {
+  id: string;
+  name: string;
+  username: string;
+  role: string;
+  orgId: string | null;
+  isActive: boolean;
+  status: EntityStatus;
+  lastLoginAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface User {
   id: string;
   fullName: string;

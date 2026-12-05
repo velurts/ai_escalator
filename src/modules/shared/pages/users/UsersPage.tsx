@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/modules/shared/components/ui/input';
 import { Label } from '@/modules/shared/components/ui/label';
 import { Select } from '@/modules/shared/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/modules/shared/components/ui/tabs';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
@@ -16,6 +17,7 @@ import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
+import { SuperAdminsTab } from '@/modules/super-admin/pages/users/SuperAdminsTab';
 import { ROUTES } from '@/config/routes';
 import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import { useSites } from '@/modules/admin/queries/siteQueries';
@@ -48,6 +50,9 @@ export function UsersPage({
   const isSuperAdminPanel = panelMode === 'super-admin';
   const adminOrgId = currentUser?.organizationId ?? '';
 
+  const [userTab, setUserTab] = useState<'super-admins' | 'org-users'>(
+    isSuperAdminPanel ? 'super-admins' : 'org-users'
+  );
   const [search, setSearch] = useState('');
   const [orgFilter, setOrgFilter] = useState(isSuperAdminPanel ? 'ALL' : adminOrgId);
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -358,66 +363,129 @@ export function UsersPage({
           { label: 'Users' },
         ]}
         actions={
-          <Button onClick={openCreateModal}>
-            <Plus className="h-4 w-4" />
-            Add User
-          </Button>
+          !isSuperAdminPanel || userTab === 'org-users' ? (
+            <Button onClick={openCreateModal}>
+              <Plus className="h-4 w-4" />
+              Add User
+            </Button>
+          ) : undefined
         }
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput
-          value={search}
-          onChange={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          placeholder="Search users by name, username, or role..."
-          className="w-full sm:max-w-sm"
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          {isSuperAdminPanel && (
-            <FilterDropdown
-              value={orgFilter}
+      {isSuperAdminPanel ? (
+        <Tabs
+          value={userTab}
+          onValueChange={(v) => setUserTab(v as 'super-admins' | 'org-users')}
+          className="space-y-4"
+        >
+          <TabsList>
+            <TabsTrigger value="super-admins">Super Admins</TabsTrigger>
+            <TabsTrigger value="org-users">Organization Users</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="super-admins" className="mt-0">
+            <SuperAdminsTab />
+          </TabsContent>
+
+          <TabsContent value="org-users" className="mt-0 space-y-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <SearchInput
+                value={search}
+                onChange={(v) => {
+                  setSearch(v);
+                  setPage(1);
+                }}
+                placeholder="Search users by name, username, or role..."
+                className="w-full sm:max-w-sm"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <FilterDropdown
+                  value={orgFilter}
+                  onChange={(v) => {
+                    setOrgFilter(v);
+                    setPage(1);
+                  }}
+                  allLabel="All Organizations"
+                  options={orgs.map((o) => ({ label: o.name, value: o.id }))}
+                  className="w-44"
+                />
+                <FilterDropdown
+                  value={statusFilter}
+                  onChange={(v) => {
+                    setStatusFilter(v);
+                    setPage(1);
+                  }}
+                  allLabel="All Statuses"
+                  options={[
+                    { label: 'Active', value: 'Active' },
+                    { label: 'Inactive', value: 'Inactive' },
+                  ]}
+                  className="w-36"
+                />
+              </div>
+            </div>
+
+            <DataTable
+              data={visibleUsers}
+              columns={columns}
+              keyExtractor={(u) => u.id}
+              isLoading={isLoading}
+              isError={isError}
+              errorMessage={getReadableErrorMessage(error, 'Unable to load users.')}
+              onRetry={() => void refetch()}
+              page={data?.page ?? page}
+              pageSize={data?.pageSize ?? 8}
+              total={data?.total ?? 0}
+              totalPages={data?.totalPages ?? 1}
+              onPageChange={setPage}
+            />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        <>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <SearchInput
+              value={search}
               onChange={(v) => {
-                setOrgFilter(v);
+                setSearch(v);
                 setPage(1);
               }}
-              allLabel="All Organizations"
-              options={orgs.map((o) => ({ label: o.name, value: o.id }))}
-              className="w-44"
+              placeholder="Search users by name, username, or role..."
+              className="w-full sm:max-w-sm"
             />
-          )}
-          <FilterDropdown
-            value={statusFilter}
-            onChange={(v) => {
-              setStatusFilter(v);
-              setPage(1);
-            }}
-            allLabel="All Statuses"
-            options={[
-              { label: 'Active', value: 'Active' },
-              { label: 'Inactive', value: 'Inactive' },
-            ]}
-            className="w-36"
-          />
-        </div>
-      </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <FilterDropdown
+                value={statusFilter}
+                onChange={(v) => {
+                  setStatusFilter(v);
+                  setPage(1);
+                }}
+                allLabel="All Statuses"
+                options={[
+                  { label: 'Active', value: 'Active' },
+                  { label: 'Inactive', value: 'Inactive' },
+                ]}
+                className="w-36"
+              />
+            </div>
+          </div>
 
-      <DataTable
-        data={visibleUsers}
-        columns={columns}
-        keyExtractor={(u) => u.id}
-        isLoading={isLoading}
-        isError={isError}
-        errorMessage={getReadableErrorMessage(error, 'Unable to load users.')}
-        onRetry={() => void refetch()}
-        page={data?.page ?? page}
-        pageSize={data?.pageSize ?? 8}
-        total={data?.total ?? 0}
-        totalPages={data?.totalPages ?? 1}
-        onPageChange={setPage}
-      />
+          <DataTable
+            data={visibleUsers}
+            columns={columns}
+            keyExtractor={(u) => u.id}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={getReadableErrorMessage(error, 'Unable to load users.')}
+            onRetry={() => void refetch()}
+            page={data?.page ?? page}
+            pageSize={data?.pageSize ?? 8}
+            total={data?.total ?? 0}
+            totalPages={data?.totalPages ?? 1}
+            onPageChange={setPage}
+          />
+        </>
+      )}
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-w-lg">
