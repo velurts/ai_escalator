@@ -334,7 +334,7 @@ export function OrganizationDetailsPage() {
           <DialogHeader>
             <DialogTitle>Add Site to {org.name}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={siteForm.handleSubmit(handleCreateSite)} className="space-y-3.5">
+          <form onSubmit={siteForm.handleSubmit(handleCreateSite)} autoComplete="off" className="space-y-3.5">
             <div className="space-y-1.5">
               <Label>Site Name</Label>
               <Input {...siteForm.register('name')} />
@@ -418,7 +418,7 @@ export function OrganizationDetailsPage() {
           <DialogHeader>
             <DialogTitle>Add Camera to {org.name}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={cameraForm.handleSubmit(handleCreateCamera)} className="space-y-3.5">
+          <form onSubmit={cameraForm.handleSubmit(handleCreateCamera)} autoComplete="off" className="space-y-3.5">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Camera Name</Label>

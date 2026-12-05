@@ -551,7 +551,7 @@ export function UsersPage({
           <DialogHeader>
             <DialogTitle>Add User</DialogTitle>
           </DialogHeader>
-          <form onSubmit={createForm.handleSubmit(onCreateSubmit)} className="space-y-3.5">
+          <form onSubmit={createForm.handleSubmit(onCreateSubmit)} autoComplete="off" className="space-y-3.5">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Full Name</Label>
@@ -674,7 +674,7 @@ export function UsersPage({
               onRetry={() => void editingUserQuery.refetch()}
             />
           ) : (
-            <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-3.5">
+            <form onSubmit={editForm.handleSubmit(onEditSubmit)} autoComplete="off" className="space-y-3.5">
               <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-slate-600 space-y-1">
                 <p>
                   <span className="font-medium text-slate-800">Username:</span> @
@@ -832,6 +832,7 @@ export function UsersPage({
           </DialogHeader>
           <form
             onSubmit={resetPasswordForm.handleSubmit(onResetPasswordSubmit)}
+            autoComplete="off"
             className="space-y-3.5"
           >
             <p className="text-xs text-slate-600">

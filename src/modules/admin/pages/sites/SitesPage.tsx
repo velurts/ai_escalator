@@ -386,7 +386,7 @@ export function SitesPage({
           <DialogHeader>
             <DialogTitle>{editingSite ? 'Edit Site' : 'Add Site'}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+          <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-3.5">
             {isSuperAdmin && (
               <div className="space-y-1.5">
                 <Label>Organization</Label>

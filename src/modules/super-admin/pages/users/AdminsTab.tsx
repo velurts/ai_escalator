@@ -463,7 +463,7 @@ export function AdminsTab() {
           <DialogHeader>
             <DialogTitle>Create Admin</DialogTitle>
           </DialogHeader>
-          <form onSubmit={createForm.handleSubmit(handleCreate)} className="space-y-4">
+          <form onSubmit={createForm.handleSubmit(handleCreate)} autoComplete="off" className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="admin-create-name">Full Name</Label>
@@ -577,7 +577,7 @@ export function AdminsTab() {
           <DialogHeader>
             <DialogTitle>Edit Admin</DialogTitle>
           </DialogHeader>
-          <form onSubmit={editForm.handleSubmit(handleEditSubmit)} className="space-y-4">
+          <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="admin-edit-name">Full Name</Label>
               <Input id="admin-edit-name" {...editForm.register('name')} />

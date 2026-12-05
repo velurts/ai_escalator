@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, Lock, User } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -12,6 +12,11 @@ import { useAppDispatch } from '@/redux/hooks';
 import { setSession } from '@/redux/slices/authSlice';
 import logo from "../../../../assets/icons/aiescalator_logo.svg"
 
+const supportsTextSecurity =
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('-webkit-text-security', 'disc');
+
 const loginSchema = z.object({
   username: z.string().min(2, 'Enter a valid username'),
   password: z.string().min(4, 'Password must be at least 4 characters'),
@@ -24,6 +29,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [usernameUnlocked, setUsernameUnlocked] = useState(false);
+  const [passwordUnlocked, setPasswordUnlocked] = useState(false);
 
   const {
     register,
@@ -158,18 +165,21 @@ export function LoginPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit(performLogin)} className="mt-8 space-y-5">
+            <form onSubmit={handleSubmit(performLogin)} autoComplete="off" className="mt-8 space-y-5">
               {/* Username */}
               <div className="space-y-1.5">
-                <label htmlFor="username" className="text-xs font-semibold text-[#123B32]">
+                <label htmlFor="login-user-field" className="text-xs font-semibold text-[#123B32]">
                   Username
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-700/70" />
                   <input
-                    id="username"
+                    id="login-user-field"
                     type="text"
-                    autoComplete="username"
+                    autoComplete="off"
+                    spellCheck={false}
+                    readOnly={!usernameUnlocked}
+                    onFocus={() => setUsernameUnlocked(true)}
                     placeholder="Enter your username"
                     className={inputClass}
                     {...register('username')}
@@ -182,15 +192,23 @@ export function LoginPage() {
 
               {/* Password */}
               <div className="space-y-1.5">
-                <label htmlFor="password" className="text-xs font-semibold text-[#123B32]">
+                <label htmlFor="login-secret-field" className="text-xs font-semibold text-[#123B32]">
                   Password
                 </label>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-700/70" />
                   <input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
+                    id="login-secret-field"
+                    type={showPassword || supportsTextSecurity ? 'text' : 'password'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    readOnly={!passwordUnlocked}
+                    onFocus={() => setPasswordUnlocked(true)}
+                    style={
+                      !showPassword && supportsTextSecurity
+                        ? ({ WebkitTextSecurity: 'disc' } as CSSProperties)
+                        : undefined
+                    }
                     placeholder="Enter your password"
                     className={inputClass}
                     {...register('password')}

@@ -339,7 +339,7 @@ export function SuperAdminsTab() {
           <DialogHeader>
             <DialogTitle>Create Super Admin</DialogTitle>
           </DialogHeader>
-          <form onSubmit={createForm.handleSubmit(handleCreate)} className="space-y-4">
+          <form onSubmit={createForm.handleSubmit(handleCreate)} autoComplete="off" className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="sa-create-name">Full Name</Label>
               <Input id="sa-create-name" placeholder="e.g. Second Super Admin" {...createForm.register('name')} />
@@ -402,7 +402,7 @@ export function SuperAdminsTab() {
           <DialogHeader>
             <DialogTitle>Edit Super Admin</DialogTitle>
           </DialogHeader>
-          <form onSubmit={editForm.handleSubmit(handleEditSubmit)} className="space-y-4">
+          <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="sa-edit-name">Full Name</Label>
               <Input id="sa-edit-name" {...editForm.register('name')} />

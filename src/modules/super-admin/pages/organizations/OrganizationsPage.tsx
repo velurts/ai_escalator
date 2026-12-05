@@ -406,7 +406,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
           <DialogHeader>
             <DialogTitle>{editingOrg ? 'Edit Organization' : 'Add Organization'}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="org-name">Organization Name</Label>
               <Input id="org-name" {...register('name')} />
