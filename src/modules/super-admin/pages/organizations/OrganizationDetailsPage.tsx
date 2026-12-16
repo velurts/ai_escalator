@@ -26,26 +26,11 @@ import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog'
 import { ROUTES } from '@/config/routes';
 import { useCameras, useCreateCamera } from '@/modules/shared/queries/cameraQueries';
 import { useOrganization } from '@/modules/super-admin/queries/organizationQueries';
-import { useCreateSite, useSites } from '@/modules/admin/queries/siteQueries';
+import { useSites } from '@/modules/admin/queries/siteQueries';
 import { useUsers } from '@/modules/shared/queries/userQueries';
-import type { EquipmentType } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
 import { formatDate, formatDateTime } from '@/modules/shared/utils/formatters';
 import { useAppSelector } from '@/redux/hooks';
-
-const addSiteSchema = z.object({
-  name: z.string().min(2, 'Site name is required'),
-  equipmentTypeOption: z.enum(['LIFT', 'ESCALATOR', 'BOTH']),
-  address: z.string().min(3, 'Address is required'),
-  city: z.string().min(2, 'City is required'),
-  state: z.string().min(2, 'State is required'),
-  country: z.string().min(2, 'Country is required'),
-  contactPerson: z.string().min(2, 'Contact person is required'),
-  contactNumber: z.string().min(6, 'Contact number is required'),
-  status: z.enum(['Active', 'Inactive']),
-});
-
-type AddSiteValues = z.infer<typeof addSiteSchema>;
 
 const addCameraSchema = z.object({
   name: z.string().min(2, 'Camera name is required'),
@@ -62,11 +47,6 @@ const addCameraSchema = z.object({
 
 type AddCameraValues = z.infer<typeof addCameraSchema>;
 
-function fromEquipmentOption(option: 'LIFT' | 'ESCALATOR' | 'BOTH'): EquipmentType[] {
-  if (option === 'BOTH') return ['LIFT', 'ESCALATOR'];
-  return [option];
-}
-
 export function OrganizationDetailsPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -78,27 +58,10 @@ export function OrganizationDetailsPage() {
   const { data: camerasData } = useCameras({ organizationId: id, pageSize: 50 });
   const { data: usersData } = useUsers({ organizationId: id, pageSize: 50 });
 
-  const createSite = useCreateSite();
   const createCamera = useCreateCamera();
 
-  const [siteModalOpen, setSiteModalOpen] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
-
-  const siteForm = useForm<AddSiteValues>({
-    resolver: zodResolver(addSiteSchema),
-    defaultValues: {
-      name: '',
-      equipmentTypeOption: 'BOTH',
-      address: '',
-      city: '',
-      state: '',
-      country: 'India',
-      contactPerson: '',
-      contactNumber: '',
-      status: 'Active',
-    },
-  });
 
   const cameraForm = useForm<AddCameraValues>({
     resolver: zodResolver(addCameraSchema),
@@ -131,21 +94,6 @@ export function OrganizationDetailsPage() {
   const users = usersData?.items ?? [];
   const onlineCount = cameras.filter((c) => c.connectionStatus === 'Online').length;
 
-  const openAddSite = () => {
-    siteForm.reset({
-      name: '',
-      equipmentTypeOption: 'BOTH',
-      address: '',
-      city: '',
-      state: '',
-      country: 'India',
-      contactPerson: org.contactPerson,
-      contactNumber: org.phone,
-      status: 'Active',
-    });
-    setSiteModalOpen(true);
-  };
-
   const openAddCamera = () => {
     cameraForm.reset({
       name: '',
@@ -160,24 +108,6 @@ export function OrganizationDetailsPage() {
       installationDate: new Date().toISOString().slice(0, 10),
     });
     setCameraModalOpen(true);
-  };
-
-  const handleCreateSite = async (values: AddSiteValues) => {
-    const { equipmentTypeOption, ...rest } = values;
-    try {
-      await createSite.mutateAsync({
-        ...rest,
-        organizationId: org.id,
-        equipmentTypes: fromEquipmentOption(equipmentTypeOption),
-      });
-      setSiteModalOpen(false);
-      setSuccessInfo({
-        title: 'Site Created',
-        message: `"${values.name}" has been added to ${org.name}.`,
-      });
-    } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Unable to create site.'));
-    }
   };
 
   const handleCreateCamera = async (values: AddCameraValues) => {
@@ -213,16 +143,10 @@ export function OrganizationDetailsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isSuperAdmin && (
-              <>
-                <Button variant="outline" onClick={openAddSite}>
-                  <Plus className="h-4 w-4" />
-                  Add Site
-                </Button>
-                <Button onClick={openAddCamera}>
-                  <Plus className="h-4 w-4" />
-                  Add Camera
-                </Button>
-              </>
+              <Button onClick={openAddCamera}>
+                <Plus className="h-4 w-4" />
+                Add Camera
+              </Button>
             )}
             <Button variant="outline" onClick={() => navigate(ROUTES.SUPER_ADMIN.ORGANIZATIONS)}>
               <ArrowLeft className="h-4 w-4" />
@@ -287,12 +211,6 @@ export function OrganizationDetailsPage() {
             <CardTitle>
               Locations ({org.places ? org.places.length : sites.length})
             </CardTitle>
-            {isSuperAdmin && (
-              <Button size="sm" variant="outline" onClick={openAddSite}>
-                <Plus className="h-3.5 w-3.5" />
-                Add Site
-              </Button>
-            )}
           </CardHeader>
           <CardContent className="space-y-2.5">
             {org.places ? (
@@ -333,8 +251,7 @@ export function OrganizationDetailsPage() {
               sites.map((site) => (
                 <div
                   key={site.id}
-                  onClick={() => navigate(ROUTES.SUPER_ADMIN.SITE_DETAILS(site.id))}
-                  className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] p-3 hover:bg-slate-50 cursor-pointer"
+                  className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] p-3"
                 >
                   <div>
                     <p className="text-sm font-semibold text-slate-900">{site.name}</p>
@@ -376,90 +293,6 @@ export function OrganizationDetailsPage() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Add Site Modal */}
-      <Dialog open={siteModalOpen} onOpenChange={setSiteModalOpen}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Add Site to {org.name}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={siteForm.handleSubmit(handleCreateSite)} autoComplete="off" className="space-y-3.5">
-            <div className="space-y-1.5">
-              <Label>Site Name</Label>
-              <Input {...siteForm.register('name')} />
-              {siteForm.formState.errors.name && (
-                <p className="text-xs text-red-600">{siteForm.formState.errors.name.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Equipment Type *</Label>
-              <Select
-                options={[
-                  { label: 'Lift', value: 'LIFT' },
-                  { label: 'Escalator', value: 'ESCALATOR' },
-                  { label: 'Both (Lift & Escalator)', value: 'BOTH' },
-                ]}
-                {...siteForm.register('equipmentTypeOption')}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Address</Label>
-              <Input placeholder="Enter site address" {...siteForm.register('address')} />
-              {siteForm.formState.errors.address && (
-                <p className="text-xs text-red-600">{siteForm.formState.errors.address.message}</p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label>City</Label>
-                <Input {...siteForm.register('city')} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>State</Label>
-                <Input {...siteForm.register('state')} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Country</Label>
-                <Input {...siteForm.register('country')} />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Contact Person</Label>
-                <Input {...siteForm.register('contactPerson')} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Contact Number</Label>
-                <Input {...siteForm.register('contactNumber')} />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Status</Label>
-              <Select
-                options={[
-                  { label: 'Active', value: 'Active' },
-                  { label: 'Inactive', value: 'Inactive' },
-                ]}
-                {...siteForm.register('status')}
-              />
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setSiteModalOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={createSite.isPending}>
-                Create Site
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       {/* Add Camera Modal */}
       <Dialog open={cameraModalOpen} onOpenChange={setCameraModalOpen}>

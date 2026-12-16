@@ -8,8 +8,6 @@ export const ROUTES = {
     DASHBOARD: '/super-admin/dashboard',
     ORGANIZATIONS: '/super-admin/organizations',
     ORGANIZATION_DETAILS: (id = ':id') => `/super-admin/organizations/${id}`,
-    SITES: '/super-admin/sites',
-    SITE_DETAILS: (id = ':id') => `/super-admin/sites/${id}`,
     USERS: '/super-admin/users',
     CAMERAS: '/super-admin/cameras',
     CAMERA_DETAILS: (id = ':id') => `/super-admin/cameras/${id}`,

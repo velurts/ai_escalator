@@ -7,7 +7,6 @@ import {
   FileText,
   GitBranch,
   LayoutDashboard,
-  MapPin,
   Settings,
   ShieldAlert,
   User as UserIcon,
@@ -37,7 +36,6 @@ export const SUPER_ADMIN_NAV_ITEMS: NavGroupItem[] = [
     icon: Building2,
     to: ROUTES.SUPER_ADMIN.ORGANIZATIONS,
   },
-  { id: 'sites', label: 'Site Management', icon: MapPin, to: ROUTES.SUPER_ADMIN.SITES },
   { id: 'users', label: 'User Management', icon: Users, to: ROUTES.SUPER_ADMIN.USERS },
   { id: 'cameras', label: 'Camera Management', icon: Camera, to: ROUTES.SUPER_ADMIN.CAMERAS },
   {
