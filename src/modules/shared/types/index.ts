@@ -49,6 +49,21 @@ export interface APIError {
   details?: Record<string, string[]>;
 }
 
+export interface OrganizationPlace {
+  id: string;
+  name: string;
+  type: EquipmentType;
+  address: string | null;
+  city: string | null;
+  status: string;
+  underMaintenance: boolean;
+  maintenanceSince: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  activeDevices: number;
+}
+
 export interface Organization {
   id: string;
   name: string;
@@ -59,11 +74,14 @@ export interface Organization {
   address: string;
   status: EntityStatus;
   isActive?: boolean;
+  placesCount?: number;
   totalPlaces?: number;
   totalUsers?: number;
   totalAdmins?: number;
   activeDevices?: number;
+  places?: OrganizationPlace[];
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface Site {
@@ -184,6 +202,10 @@ export interface AdminAccount {
   username: string;
   role: string;
   orgId: string | null;
+  emails: string[];
+  mobile: string | null;
+  emailNotificationEnabled: boolean;
+  smsNotificationEnabled: boolean;
   isActive: boolean;
   status: EntityStatus;
   lastLoginAt: string | null;
@@ -219,6 +241,10 @@ export interface User {
   organizationName?: string;
   org?: UserOrganization | null;
   accessType?: UserAccessType;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
   isActive?: boolean;
   assignedSiteIds: string[];
   assignedCameraIds: string[];
@@ -243,12 +269,44 @@ export interface CreateUserPayload {
   username: string;
   password: string;
   orgId: number | string;
-  accessType: UserAccessType;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
 }
 
 export interface UpdateUserPayload {
   name?: string;
-  accessType?: UserAccessType;
+  username?: string;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
+}
+
+export interface UserAccessPlace {
+  id: string;
+  name: string;
+  type: EquipmentType;
+}
+
+export interface UserAccessDevice {
+  id: string;
+  name: string;
+  serialNo: string;
+  placeId: string;
+}
+
+export interface UserAccessConfig {
+  accessType: UserAccessType;
+  places: UserAccessPlace[];
+  devices: UserAccessDevice[];
+}
+
+export interface UpdateUserAccessPayload {
+  accessType: UserAccessType;
+  placeIds?: Array<number | string>;
+  deviceIds?: Array<number | string>;
 }
 
 export interface UpdateUserStatusPayload {

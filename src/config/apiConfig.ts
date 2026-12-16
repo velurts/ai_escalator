@@ -81,6 +81,7 @@ export const API_CONFIG = {
       update: (id: string) => `/api/users/${id}`,
       updateStatus: (id: string) => `/api/users/${id}/status`,
       resetPassword: (id: string) => `/api/users/${id}/password`,
+      access: (id: string) => `/api/users/${id}/access`,
     },
     ANALYTICS: {
       dashboard: '/analytics/dashboard', // pending backend confirmation

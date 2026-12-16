@@ -30,7 +30,8 @@ import { useCreateSite, useSites } from '@/modules/admin/queries/siteQueries';
 import { useUsers } from '@/modules/shared/queries/userQueries';
 import type { EquipmentType } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
-import { formatDate } from '@/modules/shared/utils/formatters';
+import { formatDate, formatDateTime } from '@/modules/shared/utils/formatters';
+import { useAppSelector } from '@/redux/hooks';
 
 const addSiteSchema = z.object({
   name: z.string().min(2, 'Site name is required'),
@@ -69,6 +70,8 @@ function fromEquipmentOption(option: 'LIFT' | 'ESCALATOR' | 'BOTH'): EquipmentTy
 export function OrganizationDetailsPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const currentUser = useAppSelector((s) => s.auth.user);
+  const isSuperAdmin = currentUser?.role === 'Super Admin';
 
   const { data: org, isLoading, isError, error, refetch } = useOrganization(id);
   const { data: sitesData } = useSites({ organizationId: id, pageSize: 50 });
@@ -209,14 +212,18 @@ export function OrganizationDetailsPage() {
         ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={openAddSite}>
-              <Plus className="h-4 w-4" />
-              Add Site
-            </Button>
-            <Button onClick={openAddCamera}>
-              <Plus className="h-4 w-4" />
-              Add Camera
-            </Button>
+            {isSuperAdmin && (
+              <>
+                <Button variant="outline" onClick={openAddSite}>
+                  <Plus className="h-4 w-4" />
+                  Add Site
+                </Button>
+                <Button onClick={openAddCamera}>
+                  <Plus className="h-4 w-4" />
+                  Add Camera
+                </Button>
+              </>
+            )}
             <Button variant="outline" onClick={() => navigate(ROUTES.SUPER_ADMIN.ORGANIZATIONS)}>
               <ArrowLeft className="h-4 w-4" />
               Back to Organizations
@@ -228,7 +235,7 @@ export function OrganizationDetailsPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Places"
-          value={org.totalPlaces ?? sites.length}
+          value={org.totalPlaces ?? org.places?.length ?? sites.length}
           icon={<MapPin className="h-5 w-5" />}
           accentColor="accent"
         />
@@ -277,38 +284,80 @@ export function OrganizationDetailsPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Sites ({sites.length})</CardTitle>
-            <Button size="sm" variant="outline" onClick={openAddSite}>
-              <Plus className="h-3.5 w-3.5" />
-              Add Site
-            </Button>
+            <CardTitle>
+              Locations ({org.places ? org.places.length : sites.length})
+            </CardTitle>
+            {isSuperAdmin && (
+              <Button size="sm" variant="outline" onClick={openAddSite}>
+                <Plus className="h-3.5 w-3.5" />
+                Add Site
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="space-y-2.5">
-            {sites.map((site) => (
-              <div
-                key={site.id}
-                onClick={() => navigate(ROUTES.SUPER_ADMIN.SITE_DETAILS(site.id))}
-                className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] p-3 hover:bg-slate-50 cursor-pointer"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">{site.name}</p>
-                  <p className="text-xs text-slate-500">
-                    {site.city}, {site.state} • {site.cameraCount} cameras
-                  </p>
+            {org.places ? (
+              org.places.length > 0 ? (
+                org.places.map((place) => (
+                  <div
+                    key={place.id}
+                    className="flex flex-col gap-2 rounded-[8px] border border-[#E2E8F0] p-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-slate-900">{place.name}</p>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                          {place.type}
+                        </span>
+                        {place.underMaintenance && (
+                          <span className="rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                            Maintenance
+                            {place.maintenanceSince
+                              ? ` since ${formatDateTime(place.maintenanceSince)}`
+                              : ''}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        {[place.address, place.city].filter(Boolean).join(', ') || 'No address'} •{' '}
+                        {place.activeDevices} active{' '}
+                        {place.activeDevices === 1 ? 'device' : 'devices'}
+                      </p>
+                    </div>
+                    <StatusBadge status={place.isActive ? 'Active' : 'Inactive'} />
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-slate-400">No locations in this organization.</p>
+              )
+            ) : (
+              sites.map((site) => (
+                <div
+                  key={site.id}
+                  onClick={() => navigate(ROUTES.SUPER_ADMIN.SITE_DETAILS(site.id))}
+                  className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] p-3 hover:bg-slate-50 cursor-pointer"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{site.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {site.city}, {site.state} • {site.cameraCount} cameras
+                    </p>
+                  </div>
+                  <StatusBadge status={site.status} />
                 </div>
-                <StatusBadge status={site.status} />
-              </div>
-            ))}
+              ))
+            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Cameras ({cameras.length})</CardTitle>
-            <Button size="sm" variant="outline" onClick={openAddCamera}>
-              <Plus className="h-3.5 w-3.5" />
-              Add Camera
-            </Button>
+            {isSuperAdmin && (
+              <Button size="sm" variant="outline" onClick={openAddCamera}>
+                <Plus className="h-3.5 w-3.5" />
+                Add Camera
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="space-y-2.5">
             {cameras.map((cam) => (

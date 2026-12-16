@@ -261,6 +261,8 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
             <div
               ref={menuRef}
               role="listbox"
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
               style={{
                 position: 'fixed',
                 top: menuPos.top,
@@ -268,8 +270,9 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
                 width: menuPos.width,
                 transform: menuPos.openUpward ? 'translateY(-100%)' : undefined,
                 zIndex: 100,
+                pointerEvents: 'auto',
               }}
-              className="max-h-60 overflow-y-auto rounded-[10px] border border-[#E2E8F0] bg-white p-1 shadow-[0_12px_30px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.08)]"
+              className="pointer-events-auto max-h-60 overflow-y-auto rounded-[10px] border border-[#E2E8F0] bg-white p-1 shadow-[0_12px_30px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.08)]"
             >
               {allOptions.length === 0 ? (
                 <div className="px-3 py-2 text-xs text-slate-400">No options available</div>

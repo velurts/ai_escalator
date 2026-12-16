@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Edit, Eye, EyeOff, Plus, Power, ShieldCheck } from 'lucide-react';
+import { Edit, Eye, EyeOff, Plus, Power } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -30,9 +30,12 @@ import {
   useUpdateSuperAdmin,
   useUpdateSuperAdminStatus,
 } from '@/modules/super-admin/queries/superAdminQueries';
+import { useResetUserPassword } from '@/modules/shared/queries/userQueries';
+import { getUserErrorMessage } from '@/modules/shared/services/userService';
 import { getSuperAdminErrorMessage } from '@/modules/super-admin/services/superAdminService';
 import type { SuperAdmin } from '@/modules/shared/types';
 import { formatDate, formatDateTime } from '@/modules/shared/utils/formatters';
+import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
 import { useAppSelector } from '@/redux/hooks';
 
 const USERNAME_REGEX = /^[a-z0-9._-]+$/;
@@ -76,6 +79,10 @@ const editSchema = z
         USERNAME_REGEX,
         'Username may contain only lowercase letters, numbers, dots, underscores, and hyphens'
       ),
+    newPassword: z
+      .string()
+      .min(6, 'Password must be between 6 and 64 characters')
+      .max(64, 'Password must be between 6 and 64 characters'),
   })
   .refine((data) => Boolean(data.name) || Boolean(data.username), {
     message: 'At least one field must be provided',
@@ -94,7 +101,8 @@ export function SuperAdminsTab() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [editingSA, setEditingSA] = useState<SuperAdmin | null>(null);
+  const [editingSAId, setEditingSAId] = useState<string>('');
+  const [showEditPassword, setShowEditPassword] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<EditValues | null>(null);
   const [detailId, setDetailId] = useState<string>('');
   const [togglingSA, setTogglingSA] = useState<SuperAdmin | null>(null);
@@ -108,9 +116,11 @@ export function SuperAdminsTab() {
   });
 
   const detailQuery = useSuperAdmin(detailId);
+  const editQuery = useSuperAdmin(editingSAId);
   const createMutation = useCreateSuperAdmin();
   const updateMutation = useUpdateSuperAdmin();
   const statusMutation = useUpdateSuperAdminStatus();
+  const resetPasswordMutation = useResetUserPassword();
 
   const createForm = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
@@ -119,8 +129,18 @@ export function SuperAdminsTab() {
 
   const editForm = useForm<EditValues>({
     resolver: zodResolver(editSchema),
-    defaultValues: { name: '', username: '' },
+    defaultValues: { name: '', username: '', newPassword: '' },
   });
+
+  useEffect(() => {
+    if (editingSAId && editQuery.data) {
+      editForm.reset({
+        name: editQuery.data.name,
+        username: editQuery.data.username,
+        newPassword: '',
+      });
+    }
+  }, [editingSAId, editQuery.data, editForm]);
 
   const openCreateModal = () => {
     createForm.reset({ name: '', username: '', password: '' });
@@ -129,8 +149,10 @@ export function SuperAdminsTab() {
   };
 
   const openEditModal = (sa: SuperAdmin) => {
-    setEditingSA(sa);
-    editForm.reset({ name: sa.name, username: sa.username });
+    setPendingEdit(null);
+    setShowEditPassword(false);
+    editForm.reset({ name: sa.name, username: sa.username, newPassword: '' });
+    setEditingSAId(sa.id);
   };
 
   const handleCreate = async (values: CreateValues) => {
@@ -146,39 +168,70 @@ export function SuperAdminsTab() {
         message: `"${values.name.trim()}" has been created successfully.`,
       });
     } catch (err) {
+      const normalized = normalizeApiError(err);
+      if (normalized.status === 409) {
+        createForm.setError('username', { message: 'Username already taken.' });
+      }
       toast.error(getSuperAdminErrorMessage(err, 'Unable to create Super Admin account.'));
     }
   };
 
   const handleEditSubmit = (values: EditValues) => {
+    const loadedSA = editQuery.data;
+    if (!loadedSA) return;
+    const hasNameChange = values.name.trim() !== loadedSA.name;
+    const hasUsernameChange = values.username.trim().toLowerCase() !== loadedSA.username;
+    const hasPasswordChange = Boolean(values.newPassword && values.newPassword.length > 0);
+    if (!hasNameChange && !hasUsernameChange && !hasPasswordChange) {
+      toast.info('No changes to save.');
+      return;
+    }
     setPendingEdit(values);
   };
 
   const confirmEdit = async () => {
-    if (!editingSA || !pendingEdit) return;
+    const loadedSA = editQuery.data;
+    if (!loadedSA || !pendingEdit) return;
     const payload: { name?: string; username?: string } = {};
-    if (pendingEdit.name.trim() !== editingSA.name) {
+    if (pendingEdit.name.trim() !== loadedSA.name) {
       payload.name = pendingEdit.name.trim();
     }
-    if (pendingEdit.username.trim().toLowerCase() !== editingSA.username) {
+    if (pendingEdit.username.trim().toLowerCase() !== loadedSA.username) {
       payload.username = pendingEdit.username.trim().toLowerCase();
     }
-    if (!payload.name && !payload.username) {
-      payload.name = pendingEdit.name.trim();
-    }
+
+    const newPassword = pendingEdit.newPassword ?? '';
+    const hasProfileUpdate = Boolean(payload.name || payload.username);
+    const hasPasswordUpdate = newPassword.length > 0 && currentUser?.id !== loadedSA.id;
 
     try {
-      await updateMutation.mutateAsync({ id: editingSA.id, payload });
+      if (hasProfileUpdate) {
+        await updateMutation.mutateAsync({ id: loadedSA.id, payload });
+      }
+      if (hasPasswordUpdate) {
+        await resetPasswordMutation.mutateAsync({
+          id: loadedSA.id,
+          payload: { newPassword },
+        });
+      }
       const updatedName = pendingEdit.name.trim();
       setPendingEdit(null);
-      setEditingSA(null);
+      setEditingSAId('');
       setSuccessInfo({
         title: 'Super Admin Updated',
         message: `"${updatedName}" has been updated successfully.`,
       });
     } catch (err) {
+      const normalized = normalizeApiError(err);
+      if (normalized.status === 409) {
+        editForm.setError('username', { message: 'Username already taken.' });
+      }
       setPendingEdit(null);
-      toast.error(getSuperAdminErrorMessage(err, 'Unable to update Super Admin account.'));
+      if (hasProfileUpdate) {
+        toast.error(getSuperAdminErrorMessage(err, 'Unable to update Super Admin account.'));
+      } else {
+        toast.error(getUserErrorMessage(err, 'Unable to update Super Admin password.'));
+      }
     }
   };
 
@@ -213,9 +266,6 @@ export function SuperAdminsTab() {
       header: 'Super Admin',
       render: (sa) => (
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#123B32]/10 text-[#123B32]">
-            <ShieldCheck className="h-4 w-4" />
-          </div>
           <div>
             <p className="font-semibold text-slate-900">{sa.name}</p>
             <p className="text-xs text-slate-500">@{sa.username}</p>
@@ -254,30 +304,39 @@ export function SuperAdminsTab() {
     {
       key: 'actions',
       header: 'Actions',
-      render: (sa) => (
-        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="View details"
-            onClick={() => setDetailId(sa.id)}
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" title="Edit" onClick={() => openEditModal(sa)}>
-            <Edit className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title={sa.isActive ? 'Deactivate' : 'Activate'}
-            disabled={statusMutation.isPending}
-            onClick={() => handleRequestToggleStatus(sa)}
-          >
-            <Power className="h-4 w-4" />
-          </Button>
-        </div>
-      ),
+      render: (sa) => {
+        const isSelf = currentUser?.id === sa.id;
+        return (
+          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <Button
+              variant="ghost"
+              size="icon"
+              title="View details"
+              onClick={() => setDetailId(sa.id)}
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" title="Edit" onClick={() => openEditModal(sa)}>
+              <Edit className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title={
+                isSelf
+                  ? 'Cannot deactivate your own account'
+                  : sa.isActive
+                  ? 'Deactivate'
+                  : 'Activate'
+              }
+              disabled={statusMutation.isPending || isSelf}
+              onClick={() => handleRequestToggleStatus(sa)}
+            >
+              <Power className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 
@@ -382,6 +441,9 @@ export function SuperAdminsTab() {
                   {createForm.formState.errors.password.message}
                 </p>
               )}
+              <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-[6px] px-2.5 py-1.5">
+                Share the password securely, as passwords are stored as entered.
+              </p>
             </div>
 
             <DialogFooter>
@@ -397,39 +459,105 @@ export function SuperAdminsTab() {
       </Dialog>
 
       {/* Edit Super Admin Modal */}
-      <Dialog open={Boolean(editingSA)} onOpenChange={(open) => !open && setEditingSA(null)}>
+      <Dialog
+        open={Boolean(editingSAId)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingSAId('');
+            setPendingEdit(null);
+          }
+        }}
+      >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Edit Super Admin</DialogTitle>
           </DialogHeader>
-          <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="sa-edit-name">Full Name</Label>
-              <Input id="sa-edit-name" {...editForm.register('name')} />
-              {editForm.formState.errors.name && (
-                <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+          {editQuery.isLoading ? (
+            <LoadingSkeleton rows={3} />
+          ) : editQuery.isError || !editQuery.data ? (
+            <ErrorState
+              message={getSuperAdminErrorMessage(
+                editQuery.error,
+                'Unable to load Super Admin details.'
               )}
-            </div>
+              onRetry={() => void editQuery.refetch()}
+            />
+          ) : (
+            <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="sa-edit-name">Full Name</Label>
+                <Input id="sa-edit-name" {...editForm.register('name')} />
+                {editForm.formState.errors.name && (
+                  <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+                )}
+              </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="sa-edit-username">Username</Label>
-              <Input id="sa-edit-username" {...editForm.register('username')} />
-              {editForm.formState.errors.username && (
-                <p className="text-xs text-red-600">
-                  {editForm.formState.errors.username.message}
+              <div className="space-y-1.5">
+                <Label htmlFor="sa-edit-username">Username</Label>
+                <Input id="sa-edit-username" {...editForm.register('username')} />
+                {editForm.formState.errors.username && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.username.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="sa-edit-password">New Password</Label>
+                <div className="relative">
+                  <Input
+                    id="sa-edit-password"
+                    type={showEditPassword ? 'text' : 'password'}
+                    disabled={currentUser?.id === editQuery.data.id}
+                    placeholder={
+                      currentUser?.id === editQuery.data.id
+                        ? 'Use Change password from user menu'
+                        : 'Enter new password (6 to 64 characters)'
+                    }
+                    className="pr-10"
+                    {...editForm.register('newPassword')}
+                  />
+                  <button
+                    type="button"
+                    disabled={currentUser?.id === editQuery.data.id}
+                    onClick={() => setShowEditPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-40"
+                    aria-label={showEditPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showEditPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                {editForm.formState.errors.newPassword && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.newPassword.message}
+                  </p>
+                )}
+                <p className="text-[11px] text-slate-500">
+                  {currentUser?.id === editQuery.data.id
+                    ? 'Use Change Password from your profile menu to update your own password.'
+                    : 'Required: enter 6–64 characters to update the password.'}
                 </p>
-              )}
-            </div>
+              </div>
 
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setEditingSA(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={updateMutation.isPending}>
-                {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
-              </Button>
-            </DialogFooter>
-          </form>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setEditingSAId('')}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={updateMutation.isPending || resetPasswordMutation.isPending}
+                >
+                  {updateMutation.isPending || resetPasswordMutation.isPending
+                    ? 'Saving...'
+                    : 'Save Changes'}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -498,10 +626,10 @@ export function SuperAdminsTab() {
         open={Boolean(pendingEdit)}
         onOpenChange={(open) => !open && setPendingEdit(null)}
         title="Confirm Super Admin Update"
-        description={`Are you sure you want to save changes to "${editingSA?.name}"?`}
+        description={`Are you sure you want to save changes to "${editQuery.data?.name}"?`}
         confirmLabel="Save Changes"
         variant="warning"
-        isLoading={updateMutation.isPending}
+        isLoading={updateMutation.isPending || resetPasswordMutation.isPending}
         onConfirm={confirmEdit}
       />
 
