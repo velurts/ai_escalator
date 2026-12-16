@@ -5,7 +5,6 @@ import {
   Building2,
   Camera,
   FileText,
-  GitBranch,
   LayoutDashboard,
   Settings,
   ShieldAlert,
@@ -37,13 +36,7 @@ export const SUPER_ADMIN_NAV_ITEMS: NavGroupItem[] = [
     to: ROUTES.SUPER_ADMIN.ORGANIZATIONS,
   },
   { id: 'users', label: 'User Management', icon: Users, to: ROUTES.SUPER_ADMIN.USERS },
-  { id: 'cameras', label: 'Camera Management', icon: Camera, to: ROUTES.SUPER_ADMIN.CAMERAS },
-  {
-    id: 'camera-assignment',
-    label: 'Camera Assignment',
-    icon: GitBranch,
-    to: ROUTES.SUPER_ADMIN.CAMERA_ASSIGNMENT,
-  },
+  { id: 'cameras', label: 'Device Management', icon: Camera, to: ROUTES.SUPER_ADMIN.CAMERAS },
 ];
 
 export const ADMIN_NAV_ITEMS: NavGroupItem[] = [

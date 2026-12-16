@@ -54,8 +54,8 @@ export function LoginPage() {
       role === 'Super Admin'
         ? ROUTES.SUPER_ADMIN.DASHBOARD
         : role === 'Admin'
-        ? ROUTES.ADMIN.DASHBOARD
-        : ROUTES.USER.DASHBOARD;
+          ? ROUTES.ADMIN.DASHBOARD
+          : ROUTES.USER.DASHBOARD;
 
     navigate(target, { replace: true });
   };
@@ -111,7 +111,7 @@ export function LoginPage() {
               <ShieldCheck className="h-5 w-5" />
             </div> */}
             <div>
-             <img className='w-12' src={logo} alt="" />
+              <img className='w-12' src={logo} alt="" />
             </div>
             <div>
               <span className="text-xl font-bold tracking-tight text-white">AI Escalator</span>
@@ -236,7 +236,7 @@ export function LoginPage() {
               </button>
             </form>
 
-            <div className="mt-7 border-t border-emerald-200/70 pt-5">
+            {/* <div className="mt-7 border-t border-emerald-200/70 pt-5">
               <p className="mb-2.5 text-center text-[11px] font-medium uppercase tracking-wider text-slate-500">
                 Quick Demo Login (Mock Data)
               </p>
@@ -257,7 +257,7 @@ export function LoginPage() {
                   </button>
                 ))}
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>

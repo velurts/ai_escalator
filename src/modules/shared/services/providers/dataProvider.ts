@@ -1,4 +1,4 @@
-﻿import { env } from '@/config/env';
+import { env } from '@/config/env';
 
 export function isMockMode(): boolean {
   return env.dataMode === 'mock';

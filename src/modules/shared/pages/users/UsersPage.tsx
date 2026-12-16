@@ -105,6 +105,12 @@ const editUserSchema = z.object({
       USERNAME_REGEX,
       'Username may contain only lowercase letters, numbers, dots, underscores, and hyphens'
     ),
+  newPassword: z
+    .string()
+    .refine((val) => val === '' || (val.length >= 6 && val.length <= 64), {
+      message: 'Password must be between 6 and 64 characters',
+    })
+    .optional(),
 });
 
 const resetPasswordSchema = z
@@ -175,11 +181,13 @@ export function UsersPage({
   const [createDeviceIds, setCreateDeviceIds] = useState<string[]>([]);
 
   const [editingUserId, setEditingUserId] = useState<string>('');
+  const [showEditPassword, setShowEditPassword] = useState(false);
   const [editNotif, setEditNotif] = useState<NotificationDraft>(emptyNotificationDraft);
   const [pendingEdit, setPendingEdit] = useState<{
     id: string;
     name: string;
     payload: UpdateUserPayload;
+    newPassword?: string;
   } | null>(null);
 
   const [accessUser, setAccessUser] = useState<User | null>(null);
@@ -242,6 +250,7 @@ export function UsersPage({
     defaultValues: {
       name: '',
       username: '',
+      newPassword: '',
     },
   });
 
@@ -259,6 +268,7 @@ export function UsersPage({
       editForm.reset({
         name: u.name ?? u.fullName,
         username: u.username,
+        newPassword: '',
       });
     }
   }, [editingUserId, editingUserQuery.data, editForm]);
@@ -394,9 +404,11 @@ export function UsersPage({
 
   const openEditModal = (u: User) => {
     setPendingEdit(null);
+    setShowEditPassword(false);
     editForm.reset({
       name: u.name ?? u.fullName,
       username: u.username,
+      newPassword: '',
     });
     setEditNotif({
       emails: u.emails ?? [],
@@ -525,7 +537,10 @@ export function UsersPage({
       payload.smsNotificationEnabled = editNotif.smsNotificationEnabled;
     }
 
-    if (Object.keys(payload).length === 0) {
+    const newPassword = values.newPassword ?? '';
+    const hasPasswordChange = newPassword.length > 0 && currentUser?.id !== loaded.id;
+
+    if (Object.keys(payload).length === 0 && !hasPasswordChange) {
       toast.info('No changes to save.');
       return;
     }
@@ -534,16 +549,26 @@ export function UsersPage({
       id: loaded.id,
       name: trimmedName,
       payload,
+      ...(hasPasswordChange ? { newPassword } : {}),
     });
   };
 
   const confirmEdit = async () => {
-    if (!pendingEdit || updateUser.isPending) return;
+    if (!pendingEdit || updateUser.isPending || resetUserPassword.isPending) return;
+    const hasProfileChange = Object.keys(pendingEdit.payload).length > 0;
     try {
-      await updateUser.mutateAsync({
-        id: pendingEdit.id,
-        payload: pendingEdit.payload,
-      });
+      if (hasProfileChange) {
+        await updateUser.mutateAsync({
+          id: pendingEdit.id,
+          payload: pendingEdit.payload,
+        });
+      }
+      if (pendingEdit.newPassword) {
+        await resetUserPassword.mutateAsync({
+          id: pendingEdit.id,
+          payload: { newPassword: pendingEdit.newPassword },
+        });
+      }
       const updatedName = pendingEdit.name;
       setPendingEdit(null);
       setEditingUserId('');
@@ -553,7 +578,9 @@ export function UsersPage({
       });
     } catch (err) {
       const normalized = normalizeApiError(err);
-      const msg = getUserErrorMessage(err, 'Unable to update user.');
+      const msg = hasProfileChange
+        ? getUserErrorMessage(err, 'Unable to update user.')
+        : getUserErrorMessage(err, 'Unable to update user password.');
       if (normalized.status === 409) {
         editForm.setError('username', { message: 'Username already taken.' });
       } else if (msg.toLowerCase().includes('email notification')) {
@@ -1408,14 +1435,54 @@ export function UsersPage({
                 </div>
               </div>
 
+              <div className="space-y-1.5">
+                <Label>New Password (optional)</Label>
+                <div className="relative">
+                  <Input
+                    type={showEditPassword ? 'text' : 'password'}
+                    disabled={currentUser?.id === editingUserQuery.data.id}
+                    placeholder={
+                      currentUser?.id === editingUserQuery.data.id
+                        ? 'Use Change password from user menu'
+                        : 'Leave blank to keep current password'
+                    }
+                    className="pr-10"
+                    {...editForm.register('newPassword')}
+                  />
+                  <button
+                    type="button"
+                    disabled={currentUser?.id === editingUserQuery.data.id}
+                    onClick={() => setShowEditPassword((p) => !p)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-40"
+                    aria-label={showEditPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showEditPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                {editForm.formState.errors.newPassword && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.newPassword.message}
+                  </p>
+                )}
+              </div>
+
               {renderNotificationsSection(editNotif, setEditNotif, 'user-edit')}
 
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setEditingUserId('')}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={updateUser.isPending}>
-                  {updateUser.isPending ? 'Saving...' : 'Save Changes'}
+                <Button
+                  type="submit"
+                  disabled={updateUser.isPending || resetUserPassword.isPending}
+                >
+                  {updateUser.isPending || resetUserPassword.isPending
+                    ? 'Saving...'
+                    : 'Save Changes'}
                 </Button>
               </DialogFooter>
             </form>

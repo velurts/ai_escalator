@@ -1,0 +1,121 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { deviceService } from '@/modules/shared/services/deviceService';
+import type {
+  CreateDevicePayload,
+  DeviceListParams,
+  DeviceStatus,
+  UpdateDevicePayload,
+} from '@/modules/shared/types';
+
+export const deviceKeys = {
+  all: ['devices'] as const,
+  list: (params?: DeviceListParams) => ['devices', 'list', params] as const,
+  detail: (id: string) => ['devices', 'detail', id] as const,
+};
+
+export function useDevices(params?: DeviceListParams, enabled = true) {
+  return useQuery({
+    queryKey: deviceKeys.list(params),
+    queryFn: () => deviceService.getDevices(params),
+    enabled,
+  });
+}
+
+export function useDevice(id: string, enabled = true) {
+  return useQuery({
+    queryKey: deviceKeys.detail(id),
+    queryFn: () => deviceService.getDeviceById(id),
+    enabled: enabled && Boolean(id),
+  });
+}
+
+export function useCreateDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateDevicePayload) => deviceService.createDevice(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: deviceKeys.all });
+      qc.invalidateQueries({ queryKey: ['organizations'] });
+    },
+  });
+}
+
+export function useUpdateDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateDevicePayload }) =>
+      deviceService.updateDevice(id, payload),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: deviceKeys.all });
+      qc.invalidateQueries({ queryKey: deviceKeys.detail(vars.id) });
+    },
+  });
+}
+
+export function useAssignDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, placeId }: { id: string; placeId: number | string }) =>
+      deviceService.assignDevice(id, placeId),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: deviceKeys.all });
+      qc.invalidateQueries({ queryKey: deviceKeys.detail(vars.id) });
+      qc.invalidateQueries({ queryKey: ['organizations'] });
+    },
+  });
+}
+
+export function useReassignDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, placeId }: { id: string; placeId: number | string }) =>
+      deviceService.reassignDevice(id, placeId),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: deviceKeys.all });
+      qc.invalidateQueries({ queryKey: deviceKeys.detail(vars.id) });
+      qc.invalidateQueries({ queryKey: ['organizations'] });
+    },
+  });
+}
+
+export function useReturnDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string | null }) =>
+      deviceService.returnDevice(id, reason),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: deviceKeys.all });
+      qc.invalidateQueries({ queryKey: deviceKeys.detail(vars.id) });
+      qc.invalidateQueries({ queryKey: ['organizations'] });
+    },
+  });
+}
+
+export function useReturnDevicesBulk() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      deviceIds,
+      reason,
+    }: {
+      deviceIds: Array<number | string>;
+      reason?: string | null;
+    }) => deviceService.returnDevicesBulk(deviceIds, reason),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: deviceKeys.all });
+      qc.invalidateQueries({ queryKey: ['organizations'] });
+    },
+  });
+}
+
+export function useUpdateDeviceStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: DeviceStatus }) =>
+      deviceService.updateDeviceStatus(id, status),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: deviceKeys.all });
+      qc.invalidateQueries({ queryKey: deviceKeys.detail(vars.id) });
+    },
+  });
+}

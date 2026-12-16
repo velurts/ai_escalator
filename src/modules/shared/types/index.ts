@@ -101,6 +101,70 @@ export interface Site {
   createdAt: string;
 }
 
+export type DeviceStatus = 'IN_STOCK' | 'ASSIGNED' | 'RETURNED' | 'FAULTY' | 'RETIRED';
+
+export interface DeviceAssignmentSummary {
+  id: string;
+  assignedAt: string;
+  returnedAt?: string | null;
+  returnReason?: string | null;
+  org: {
+    id: string;
+    name: string;
+  };
+  place: {
+    id: string;
+    name: string;
+    type: EquipmentType;
+  };
+}
+
+export interface Device {
+  id: string;
+  serialNo: string;
+  name: string | null;
+  status: DeviceStatus;
+  hasMic: boolean;
+  lastSeenAt: string | null;
+  lastHealthAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  streamUrl?: string | null;
+  lastHealth?: Record<string, unknown> | null;
+  currentAssignment: DeviceAssignmentSummary | null;
+  assignments?: DeviceAssignmentSummary[];
+}
+
+export interface CreateDevicePayload {
+  serialNo: string;
+  name?: string | null;
+  streamUrl?: string | null;
+  hasMic?: boolean;
+  placeId?: number | string;
+  orgId?: number | string;
+}
+
+export interface UpdateDevicePayload {
+  serialNo?: string;
+  name?: string | null;
+  streamUrl?: string | null;
+  hasMic?: boolean;
+}
+
+export interface DeviceListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: DeviceStatus | 'all' | string;
+  orgId?: number | string;
+  placeId?: number | string;
+}
+
+export interface BulkReturnDevicesResponse {
+  returnedCount: number;
+  items: Device[];
+}
+
 export interface CameraConnectionHistoryEntry {
   id: string;
   cameraId: string;

@@ -19,6 +19,8 @@ import {
   useCameras,
   useLiveStream,
 } from '@/modules/shared/queries/cameraQueries';
+import { useDevice } from '@/modules/shared/queries/deviceQueries';
+import { getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
 import { useDetectionHistory, useFaults } from '@/modules/shared/queries/faultQueries';
 import { useAuth } from '@/modules/shared/hooks/useAuth';
 import { useAppSelector } from '@/redux/hooks';
@@ -53,6 +55,13 @@ export function CameraDetailsPage({ isAdmin = true }: { isAdmin?: boolean }) {
   const [evidenceTab, setEvidenceTab] = useState<'video' | 'snapshot'>('video');
   const [bigScreenOpen, setBigScreenOpen] = useState(false);
 
+  const {
+    data: device,
+    isLoading: deviceLoading,
+    isError: deviceError,
+    error: deviceErrorObj,
+    refetch: refetchDevice,
+  } = useDevice(id, isSuperAdmin || isOrgAdmin);
   const { data: camera, isLoading, isError, error, refetch } = useCamera(id);
   const { data: stream, refetch: refetchStream } = useLiveStream(id);
   const { data: history = [] } = useCameraConnectionHistory(id);
@@ -80,6 +89,153 @@ export function CameraDetailsPage({ isAdmin = true }: { isAdmin?: boolean }) {
   const goToCamera = (cameraId: string) => {
     navigate(cameraDetailsRoute(cameraId));
   };
+
+  if (isSuperAdmin || isOrgAdmin) {
+    if (deviceLoading) return <LoadingSkeleton rows={6} />;
+    if (deviceError || !device) {
+      return (
+        <ErrorState
+          message={getDeviceErrorMessage(deviceErrorObj, 'Unable to load device details.')}
+          onRetry={() => void refetchDevice()}
+        />
+      );
+    }
+
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={device.name || device.serialNo}
+          description={
+            device.currentAssignment
+              ? `${device.currentAssignment.org.name} • ${device.currentAssignment.place.name} (${device.currentAssignment.place.type})`
+              : `Serial: ${device.serialNo} • Unassigned`
+          }
+          breadcrumbs={[
+            { label: 'Dashboard', to: dashboardRoute },
+            { label: 'Devices', to: camerasRoute },
+            { label: device.serialNo },
+          ]}
+          actions={
+            <Button variant="outline" onClick={() => navigate(camerasRoute)}>
+              <ArrowLeft className="h-4 w-4" />
+              Back to Devices
+            </Button>
+          }
+        />
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4">
+            <p className="text-xs text-slate-500">Serial Number</p>
+            <p className="mt-1 font-mono text-sm font-semibold text-slate-900">{device.serialNo}</p>
+          </div>
+          <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4">
+            <p className="text-xs text-slate-500">Status</p>
+            <p className="mt-1 text-sm font-semibold text-slate-900">{device.status}</p>
+          </div>
+          <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4">
+            <p className="text-xs text-slate-500">Microphone</p>
+            <p className="mt-1 text-sm font-semibold text-slate-900">
+              {device.hasMic ? 'Enabled' : 'Disabled'}
+            </p>
+          </div>
+          <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4">
+            <p className="text-xs text-slate-500">Last Seen / Last Health</p>
+            <p className="mt-1 text-xs font-medium text-slate-900">
+              Seen: {device.lastSeenAt ? formatDateTime(device.lastSeenAt) : 'Never'}
+            </p>
+            <p className="text-xs text-slate-500">
+              Health: {device.lastHealthAt ? formatDateTime(device.lastHealthAt) : 'Never'}
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-2">
+          <h3 className="text-sm font-semibold text-slate-900">Current Assignment</h3>
+          {device.currentAssignment ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+              <div>
+                <p className="text-slate-500">Organization</p>
+                <p className="font-medium text-slate-900">{device.currentAssignment.org.name}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Location</p>
+                <p className="font-medium text-slate-900">
+                  {device.currentAssignment.place.name} ({device.currentAssignment.place.type})
+                </p>
+              </div>
+              <div>
+                <p className="text-slate-500">Assigned At</p>
+                <p className="font-medium text-slate-900">
+                  {formatDateTime(device.currentAssignment.assignedAt)}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">This device is not currently assigned.</p>
+          )}
+        </div>
+
+        {isSuperAdmin && (
+          <>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-1.5">
+                <h3 className="text-sm font-semibold text-slate-900">Stream URL</h3>
+                <p className="font-mono text-xs text-slate-700 break-all">
+                  {device.streamUrl || 'No stream URL configured'}
+                </p>
+              </div>
+              <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-1.5">
+                <h3 className="text-sm font-semibold text-slate-900">Latest Health Data</h3>
+                {device.lastHealth ? (
+                  <pre className="max-h-40 overflow-auto rounded bg-slate-50 p-2 text-[11px] text-slate-700">
+                    {JSON.stringify(device.lastHealth, null, 2)}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    No health data recorded yet (null until a Device Status command succeeds).
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Assignment History ({device.assignments?.length ?? 0})
+              </h3>
+              {device.assignments && device.assignments.length > 0 ? (
+                <div className="space-y-2">
+                  {device.assignments.map((a) => (
+                    <div
+                      key={a.id}
+                      className="flex flex-col gap-1 rounded-[8px] border border-[#E2E8F0] p-3 sm:flex-row sm:items-center sm:justify-between text-xs"
+                    >
+                      <div>
+                        <p className="font-semibold text-slate-900">
+                          {a.place.name} ({a.place.type}) · {a.org.name}
+                        </p>
+                        <p className="text-slate-500">
+                          Assigned: {formatDateTime(a.assignedAt)}
+                          {a.returnedAt
+                            ? ` • Returned: ${formatDateTime(a.returnedAt)}`
+                            : ' • Active'}
+                        </p>
+                        {a.returnReason && (
+                          <p className="text-slate-600">Reason: {a.returnReason}</p>
+                        )}
+                      </div>
+                      <StatusBadge status={a.returnedAt ? 'Inactive' : 'Active'} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">No assignment history recorded.</p>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   if (isLoading) return <LoadingSkeleton rows={6} />;
   if (isError || !camera) {

@@ -98,6 +98,12 @@ const editSchema = z
         USERNAME_REGEX,
         'Username may contain only lowercase letters, numbers, dots, underscores, and hyphens'
       ),
+    newPassword: z
+      .string()
+      .refine((val) => val === '' || (val.length >= 6 && val.length <= 64), {
+        message: 'Password must be between 6 and 64 characters',
+      })
+      .optional(),
   })
   .refine((data) => Boolean(data.name) || Boolean(data.username), {
     message: 'At least one field must be provided',
@@ -153,11 +159,13 @@ export function AdminsTab() {
   const [createNotif, setCreateNotif] = useState<NotificationDraft>(emptyNotificationDraft);
 
   const [editingAdminId, setEditingAdminId] = useState('');
+  const [showEditPassword, setShowEditPassword] = useState(false);
   const [editNotif, setEditNotif] = useState<NotificationDraft>(emptyNotificationDraft);
   const [pendingEdit, setPendingEdit] = useState<{
     id: string;
     name: string;
     payload: UpdateAdminPayload;
+    newPassword?: string;
   } | null>(null);
 
   const [orgModalAdminId, setOrgModalAdminId] = useState('');
@@ -203,7 +211,7 @@ export function AdminsTab() {
 
   const editForm = useForm<EditValues>({
     resolver: zodResolver(editSchema),
-    defaultValues: { name: '', username: '' },
+    defaultValues: { name: '', username: '', newPassword: '' },
   });
 
   const resetPasswordForm = useForm<ResetPasswordValues>({
@@ -214,7 +222,7 @@ export function AdminsTab() {
   useEffect(() => {
     if (editingAdminId && editQuery.data) {
       const admin = editQuery.data;
-      editForm.reset({ name: admin.name, username: admin.username });
+      editForm.reset({ name: admin.name, username: admin.username, newPassword: '' });
     }
   }, [editingAdminId, editQuery.data, editForm]);
 
@@ -268,7 +276,8 @@ export function AdminsTab() {
 
   const openEditModal = (admin: AdminAccount) => {
     setPendingEdit(null);
-    editForm.reset({ name: admin.name, username: admin.username });
+    setShowEditPassword(false);
+    editForm.reset({ name: admin.name, username: admin.username, newPassword: '' });
     setEditNotif({
       emails: admin.emails ?? [],
       emailInput: '',
@@ -423,7 +432,10 @@ export function AdminsTab() {
       payload.smsNotificationEnabled = editNotif.smsNotificationEnabled;
     }
 
-    if (Object.keys(payload).length === 0) {
+    const newPassword = values.newPassword ?? '';
+    const hasPasswordChange = newPassword.length > 0 && currentUser?.id !== loaded.id;
+
+    if (Object.keys(payload).length === 0 && !hasPasswordChange) {
       toast.info('No changes to save.');
       return;
     }
@@ -432,13 +444,23 @@ export function AdminsTab() {
       id: loaded.id,
       name: values.name.trim(),
       payload,
+      ...(hasPasswordChange ? { newPassword } : {}),
     });
   };
 
   const confirmEdit = async () => {
-    if (!pendingEdit || updateMutation.isPending) return;
+    if (!pendingEdit || updateMutation.isPending || resetPasswordMutation.isPending) return;
+    const hasProfileChange = Object.keys(pendingEdit.payload).length > 0;
     try {
-      await updateMutation.mutateAsync({ id: pendingEdit.id, payload: pendingEdit.payload });
+      if (hasProfileChange) {
+        await updateMutation.mutateAsync({ id: pendingEdit.id, payload: pendingEdit.payload });
+      }
+      if (pendingEdit.newPassword) {
+        await resetPasswordMutation.mutateAsync({
+          id: pendingEdit.id,
+          payload: { newPassword: pendingEdit.newPassword },
+        });
+      }
       const updatedName = pendingEdit.name;
       setPendingEdit(null);
       setEditingAdminId('');
@@ -448,7 +470,9 @@ export function AdminsTab() {
       });
     } catch (err) {
       const normalized = normalizeApiError(err);
-      const msg = getAdminErrorMessage(err, 'Unable to update Admin account.');
+      const msg = hasProfileChange
+        ? getAdminErrorMessage(err, 'Unable to update Admin account.')
+        : getUserErrorMessage(err, 'Unable to update Admin password.');
       if (normalized.status === 409) {
         editForm.setError('username', { message: 'Username already taken.' });
       } else if (msg.toLowerCase().includes('email notification')) {
@@ -1028,14 +1052,55 @@ export function AdminsTab() {
                 </div>
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="admin-edit-password">New Password (optional)</Label>
+                <div className="relative">
+                  <Input
+                    id="admin-edit-password"
+                    type={showEditPassword ? 'text' : 'password'}
+                    disabled={currentUser?.id === editQuery.data.id}
+                    placeholder={
+                      currentUser?.id === editQuery.data.id
+                        ? 'Use Change password from user menu'
+                        : 'Leave blank to keep current password'
+                    }
+                    className="pr-10"
+                    {...editForm.register('newPassword')}
+                  />
+                  <button
+                    type="button"
+                    disabled={currentUser?.id === editQuery.data.id}
+                    onClick={() => setShowEditPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-40"
+                    aria-label={showEditPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showEditPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+                {editForm.formState.errors.newPassword && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.newPassword.message}
+                  </p>
+                )}
+              </div>
+
               {renderNotificationsSection(editNotif, setEditNotif, 'admin-edit')}
 
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setEditingAdminId('')}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={updateMutation.isPending}>
-                  {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+                <Button
+                  type="submit"
+                  disabled={updateMutation.isPending || resetPasswordMutation.isPending}
+                >
+                  {updateMutation.isPending || resetPasswordMutation.isPending
+                    ? 'Saving...'
+                    : 'Save Changes'}
                 </Button>
               </DialogFooter>
             </form>

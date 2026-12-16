@@ -11,7 +11,6 @@ export const ROUTES = {
     USERS: '/super-admin/users',
     CAMERAS: '/super-admin/cameras',
     CAMERA_DETAILS: (id = ':id') => `/super-admin/cameras/${id}`,
-    CAMERA_ASSIGNMENT: '/super-admin/camera-assignment',
   },
 
   ADMIN: {

@@ -20,11 +20,6 @@ const OrganizationDetailsPage = lazy(() =>
     default: m.OrganizationDetailsPage,
   }))
 );
-const CameraAssignmentPage = lazy(() =>
-  import('@/modules/admin/pages/camera-assignment/CameraAssignmentPage').then((m) => ({
-    default: m.CameraAssignmentPage,
-  }))
-);
 const UsersPage = lazy(() =>
   import('@/modules/shared/pages/users/UsersPage').then((m) => ({ default: m.UsersPage }))
 );
@@ -59,7 +54,6 @@ export const superAdminRoutes = (
         element={<CamerasPage key="sa-cameras" panelMode="super-admin" />}
       />
       <Route path={ROUTES.SUPER_ADMIN.CAMERA_DETAILS()} element={<CameraDetailsPage isAdmin />} />
-      <Route path={ROUTES.SUPER_ADMIN.CAMERA_ASSIGNMENT} element={<CameraAssignmentPage />} />
     </Route>
   </Route>
 );

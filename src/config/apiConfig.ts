@@ -41,6 +41,17 @@ export const API_CONFIG = {
       assignment: (id: string) => `/cameras/${id}/assignment`,
       connectionHistory: (id: string) => `/cameras/${id}/connection-history`,
     },
+    DEVICES: {
+      list: '/api/devices',
+      details: (id: string) => `/api/devices/${id}`,
+      create: '/api/devices',
+      update: (id: string) => `/api/devices/${id}`,
+      assign: (id: string) => `/api/devices/${id}/assign`,
+      reassign: (id: string) => `/api/devices/${id}/reassign`,
+      returnOne: (id: string) => `/api/devices/${id}/return`,
+      returnBulk: '/api/devices/return',
+      updateStatus: (id: string) => `/api/devices/${id}/status`,
+    },
     MONITORING: {
       liveStream: (cameraId: string) => `/monitoring/cameras/${cameraId}/stream`, // pending backend confirmation
       cameraStatus: '/monitoring/camera-status',

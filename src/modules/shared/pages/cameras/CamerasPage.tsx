@@ -34,6 +34,7 @@ import type { Camera } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
 import { formatDuration, formatRelativeTime } from '@/modules/shared/utils/formatters';
 import { CameraStatusPage } from './CameraStatusPage';
+import { DeviceManagementView } from '@/modules/super-admin/pages/devices/DeviceManagementView';
 
 const cameraSchema = z.object({
   name: z.string().min(2, 'Camera name is required'),
@@ -54,6 +55,34 @@ export type CameraPanelMode = 'super-admin' | 'admin' | 'user';
 
 export function CamerasPage({
   panelMode = 'admin',
+  defaultOpenAdd = false,
+  embedded = false,
+}: {
+  panelMode?: CameraPanelMode;
+  defaultOpenAdd?: boolean;
+  embedded?: boolean;
+}) {
+  if (panelMode === 'super-admin' || panelMode === 'admin') {
+    return (
+      <DeviceManagementView
+        isSuperAdmin={panelMode === 'super-admin'}
+        defaultOpenAdd={defaultOpenAdd}
+        embedded={embedded}
+      />
+    );
+  }
+
+  return (
+    <UserCamerasView
+      panelMode={panelMode}
+      defaultOpenAdd={defaultOpenAdd}
+      embedded={embedded}
+    />
+  );
+}
+
+function UserCamerasView({
+  panelMode = 'user',
   defaultOpenAdd = false,
   embedded = false,
 }: {
