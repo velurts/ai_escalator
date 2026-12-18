@@ -32,6 +32,14 @@ interface BackendUser {
   role?: string;
   orgId?: number | string | null;
   accessType?: UserAccessType | string;
+  accessPlaces?: Array<{ id: number | string; name: string; type: 'LIFT' | 'ESCALATOR' | string }>;
+  accessDevices?: Array<{
+    id: number | string;
+    name: string | null;
+    serialNo: string;
+    placeId: number | string;
+    place?: { id: number | string; name: string; type: 'LIFT' | 'ESCALATOR' | string };
+  }>;
   emails?: string[];
   mobile?: string | null;
   emailNotificationEnabled?: boolean;
@@ -128,6 +136,26 @@ function mapBackendUser(raw: BackendUser): User {
     organizationName: org?.name ?? '',
     org,
     accessType: raw.accessType === 'ALL' ? 'ALL' : 'SELECTED',
+    accessPlaces: (raw.accessPlaces ?? []).map((p) => ({
+      id: String(p.id),
+      name: p.name,
+      type: p.type === 'ESCALATOR' ? 'ESCALATOR' : 'LIFT',
+    })),
+    accessDevices: (raw.accessDevices ?? []).map((d) => ({
+      id: String(d.id),
+      name: d.name,
+      serialNo: d.serialNo,
+      placeId: String(d.placeId),
+      ...(d.place
+        ? {
+            place: {
+              id: String(d.place.id),
+              name: d.place.name,
+              type: d.place.type === 'ESCALATOR' ? 'ESCALATOR' : 'LIFT',
+            },
+          }
+        : {}),
+    })),
     emails: Array.isArray(raw.emails) ? raw.emails : [],
     mobile: raw.mobile ?? null,
     emailNotificationEnabled: Boolean(raw.emailNotificationEnabled),
@@ -228,6 +256,13 @@ export const userService = {
       password: payload.password, // Do not trim password
       orgId: normalizeId(payload.orgId),
     };
+    if (payload.accessType !== undefined) {
+      body.accessType = payload.accessType;
+      if (payload.accessType === 'SELECTED') {
+        body.placeIds = normalizeIdArray(payload.placeIds);
+        body.deviceIds = normalizeIdArray(payload.deviceIds);
+      }
+    }
     if (payload.emails !== undefined) body.emails = normalizeEmails(payload.emails);
     if (payload.mobile !== undefined) body.mobile = normalizeMobile(payload.mobile);
     if (payload.emailNotificationEnabled !== undefined) {

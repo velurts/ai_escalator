@@ -10,6 +10,7 @@ import type {
 export const deviceKeys = {
   all: ['devices'] as const,
   list: (params?: DeviceListParams) => ['devices', 'list', params] as const,
+  assignedAll: (orgId: string | number) => ['devices', 'assigned-all', String(orgId)] as const,
   detail: (id: string) => ['devices', 'detail', id] as const,
 };
 
@@ -18,6 +19,14 @@ export function useDevices(params?: DeviceListParams, enabled = true) {
     queryKey: deviceKeys.list(params),
     queryFn: () => deviceService.getDevices(params),
     enabled,
+  });
+}
+
+export function useAllAssignedDevices(orgId: string | number, enabled = true) {
+  return useQuery({
+    queryKey: deviceKeys.assignedAll(orgId),
+    queryFn: () => deviceService.getAllAssignedDevices(orgId),
+    enabled: enabled && Boolean(orgId),
   });
 }
 

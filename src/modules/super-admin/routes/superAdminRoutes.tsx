@@ -20,11 +20,19 @@ const OrganizationDetailsPage = lazy(() =>
     default: m.OrganizationDetailsPage,
   }))
 );
+const PlacesPage = lazy(() =>
+  import('@/modules/shared/pages/places/PlacesPage').then((m) => ({ default: m.PlacesPage }))
+);
 const UsersPage = lazy(() =>
   import('@/modules/shared/pages/users/UsersPage').then((m) => ({ default: m.UsersPage }))
 );
 const CamerasPage = lazy(() =>
   import('@/modules/shared/pages/cameras/CamerasPage').then((m) => ({ default: m.CamerasPage }))
+);
+const ReturnedDevicesPage = lazy(() =>
+  import('@/modules/super-admin/pages/devices/ReturnedDevicesPage').then((m) => ({
+    default: m.ReturnedDevicesPage,
+  }))
 );
 const CameraDetailsPage = lazy(() =>
   import('@/modules/shared/pages/cameras/CameraDetailsPage').then((m) => ({
@@ -45,6 +53,7 @@ export const superAdminRoutes = (
         path={ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS()}
         element={<OrganizationDetailsPage />}
       />
+      <Route path={ROUTES.SUPER_ADMIN.PLACES} element={<PlacesPage />} />
       <Route
         path={ROUTES.SUPER_ADMIN.USERS}
         element={<UsersPage key="sa-users" panelMode="super-admin" />}
@@ -53,6 +62,7 @@ export const superAdminRoutes = (
         path={ROUTES.SUPER_ADMIN.CAMERAS}
         element={<CamerasPage key="sa-cameras" panelMode="super-admin" />}
       />
+      <Route path={ROUTES.SUPER_ADMIN.RETURNED_DEVICES} element={<ReturnedDevicesPage />} />
       <Route path={ROUTES.SUPER_ADMIN.CAMERA_DETAILS()} element={<CameraDetailsPage isAdmin />} />
     </Route>
   </Route>

@@ -10,6 +10,19 @@ const AdminDashboardPage = lazy(() =>
     default: m.AdminDashboardPage,
   }))
 );
+const OrganizationsPage = lazy(() =>
+  import('@/modules/super-admin/pages/organizations/OrganizationsPage').then((m) => ({
+    default: m.OrganizationsPage,
+  }))
+);
+const OrganizationDetailsPage = lazy(() =>
+  import('@/modules/super-admin/pages/organizations/OrganizationDetailsPage').then((m) => ({
+    default: m.OrganizationDetailsPage,
+  }))
+);
+const PlacesPage = lazy(() =>
+  import('@/modules/shared/pages/places/PlacesPage').then((m) => ({ default: m.PlacesPage }))
+);
 const CameraMonitoringHubPage = lazy(() =>
   import('@/modules/admin/pages/cameras/CameraMonitoringHubPage').then((m) => ({
     default: m.CameraMonitoringHubPage,
@@ -45,6 +58,12 @@ export const adminRoutes = (
     <Route element={<AdminLayout />}>
       <Route path={ROUTES.ADMIN.ROOT} element={<Navigate to={ROUTES.ADMIN.DASHBOARD} replace />} />
       <Route path={ROUTES.ADMIN.DASHBOARD} element={<AdminDashboardPage />} />
+      <Route path={ROUTES.ADMIN.ORGANIZATIONS} element={<OrganizationsPage />} />
+      <Route
+        path={ROUTES.ADMIN.ORGANIZATION_DETAILS()}
+        element={<OrganizationDetailsPage />}
+      />
+      <Route path={ROUTES.ADMIN.PLACES} element={<PlacesPage />} />
       <Route
         path={ROUTES.ADMIN.CAMERAS}
         element={<CameraMonitoringHubPage key="adm-cam-list" defaultTab="list" />}

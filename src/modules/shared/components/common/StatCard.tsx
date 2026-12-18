@@ -31,8 +31,8 @@ export function StatCard({
     <Card
       onClick={onClick}
       className={cn(
-        'p-5 transition-all',
-        onClick && 'cursor-pointer hover:border-[#123B32]/40 hover:shadow-md'
+        'p-5 transition-all duration-200',
+        onClick && 'cursor-pointer hover:-translate-y-0.5 hover:border-[#123B32]/40 hover:shadow-md'
       )}
     >
       <div className="flex items-start justify-between gap-3">

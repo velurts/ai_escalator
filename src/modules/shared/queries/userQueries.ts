@@ -16,10 +16,11 @@ export const userKeys = {
   access: (id: string) => ['users', 'access', id] as const,
 };
 
-export function useUsers(params?: UserListParams | ListQueryParams) {
+export function useUsers(params?: UserListParams | ListQueryParams, enabled = true) {
   return useQuery({
     queryKey: userKeys.list(params),
     queryFn: () => userService.getUsers(params),
+    enabled,
   });
 }
 

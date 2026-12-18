@@ -26,7 +26,6 @@ export function CameraMonitoringHubPage({
     >
       <PageHeader
         title="Camera Monitoring"
-        description="View all live Lift & Escalator camera feeds, inspect camera details, and monitor operational status."
         breadcrumbs={[
           { label: 'Dashboard', to: ROUTES.ADMIN.DASHBOARD },
           { label: 'Camera Monitoring' },

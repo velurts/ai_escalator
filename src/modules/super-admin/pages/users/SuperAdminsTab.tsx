@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Edit, Eye, EyeOff, Plus, Power } from 'lucide-react';
+import { Edit, Eye, EyeOff, KeyRound, Plus, Power } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -79,17 +79,27 @@ const editSchema = z
         USERNAME_REGEX,
         'Username may contain only lowercase letters, numbers, dots, underscores, and hyphens'
       ),
-    newPassword: z
-      .string()
-      .min(6, 'Password must be between 6 and 64 characters')
-      .max(64, 'Password must be between 6 and 64 characters'),
   })
   .refine((data) => Boolean(data.name) || Boolean(data.username), {
     message: 'At least one field must be provided',
   });
 
+const resetPasswordSchema = z
+  .object({
+    newPassword: z
+      .string()
+      .min(6, 'Password must be between 6 and 64 characters')
+      .max(64, 'Password must be between 6 and 64 characters'),
+    confirmPassword: z.string().min(1, 'Please confirm the new password'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 type CreateValues = z.infer<typeof createSchema>;
 type EditValues = z.infer<typeof editSchema>;
+type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
 export function SuperAdminsTab() {
   const currentUser = useAppSelector((s) => s.auth.user);
@@ -102,9 +112,9 @@ export function SuperAdminsTab() {
   const [createOpen, setCreateOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [editingSAId, setEditingSAId] = useState<string>('');
-  const [showEditPassword, setShowEditPassword] = useState(false);
   const [pendingEdit, setPendingEdit] = useState<EditValues | null>(null);
-  const [detailId, setDetailId] = useState<string>('');
+  const [resetPasswordTarget, setResetPasswordTarget] = useState<SuperAdmin | null>(null);
+  const [showResetPassword, setShowResetPassword] = useState(false);
   const [togglingSA, setTogglingSA] = useState<SuperAdmin | null>(null);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
@@ -115,7 +125,6 @@ export function SuperAdminsTab() {
     status: statusFilter === 'ALL' ? 'all' : statusFilter,
   });
 
-  const detailQuery = useSuperAdmin(detailId);
   const editQuery = useSuperAdmin(editingSAId);
   const createMutation = useCreateSuperAdmin();
   const updateMutation = useUpdateSuperAdmin();
@@ -129,7 +138,12 @@ export function SuperAdminsTab() {
 
   const editForm = useForm<EditValues>({
     resolver: zodResolver(editSchema),
-    defaultValues: { name: '', username: '', newPassword: '' },
+    defaultValues: { name: '', username: '' },
+  });
+
+  const resetPasswordForm = useForm<ResetPasswordValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: { newPassword: '', confirmPassword: '' },
   });
 
   useEffect(() => {
@@ -137,7 +151,6 @@ export function SuperAdminsTab() {
       editForm.reset({
         name: editQuery.data.name,
         username: editQuery.data.username,
-        newPassword: '',
       });
     }
   }, [editingSAId, editQuery.data, editForm]);
@@ -150,9 +163,18 @@ export function SuperAdminsTab() {
 
   const openEditModal = (sa: SuperAdmin) => {
     setPendingEdit(null);
-    setShowEditPassword(false);
-    editForm.reset({ name: sa.name, username: sa.username, newPassword: '' });
+    editForm.reset({ name: sa.name, username: sa.username });
     setEditingSAId(sa.id);
+  };
+
+  const openResetPasswordModal = (sa: SuperAdmin) => {
+    if (currentUser?.id === sa.id) {
+      toast.info('Use Change Password from your profile menu to update your own password.');
+      return;
+    }
+    setShowResetPassword(false);
+    resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
+    setResetPasswordTarget(sa);
   };
 
   const handleCreate = async (values: CreateValues) => {
@@ -181,8 +203,7 @@ export function SuperAdminsTab() {
     if (!loadedSA) return;
     const hasNameChange = values.name.trim() !== loadedSA.name;
     const hasUsernameChange = values.username.trim().toLowerCase() !== loadedSA.username;
-    const hasPasswordChange = Boolean(values.newPassword && values.newPassword.length > 0);
-    if (!hasNameChange && !hasUsernameChange && !hasPasswordChange) {
+    if (!hasNameChange && !hasUsernameChange) {
       toast.info('No changes to save.');
       return;
     }
@@ -200,20 +221,8 @@ export function SuperAdminsTab() {
       payload.username = pendingEdit.username.trim().toLowerCase();
     }
 
-    const newPassword = pendingEdit.newPassword ?? '';
-    const hasProfileUpdate = Boolean(payload.name || payload.username);
-    const hasPasswordUpdate = newPassword.length > 0 && currentUser?.id !== loadedSA.id;
-
     try {
-      if (hasProfileUpdate) {
-        await updateMutation.mutateAsync({ id: loadedSA.id, payload });
-      }
-      if (hasPasswordUpdate) {
-        await resetPasswordMutation.mutateAsync({
-          id: loadedSA.id,
-          payload: { newPassword },
-        });
-      }
+      await updateMutation.mutateAsync({ id: loadedSA.id, payload });
       const updatedName = pendingEdit.name.trim();
       setPendingEdit(null);
       setEditingSAId('');
@@ -227,11 +236,26 @@ export function SuperAdminsTab() {
         editForm.setError('username', { message: 'Username already taken.' });
       }
       setPendingEdit(null);
-      if (hasProfileUpdate) {
-        toast.error(getSuperAdminErrorMessage(err, 'Unable to update Super Admin account.'));
-      } else {
-        toast.error(getUserErrorMessage(err, 'Unable to update Super Admin password.'));
-      }
+      toast.error(getSuperAdminErrorMessage(err, 'Unable to update Super Admin account.'));
+    }
+  };
+
+  const handleResetPasswordSubmit = async (values: ResetPasswordValues) => {
+    if (!resetPasswordTarget || resetPasswordMutation.isPending) return;
+    try {
+      const res = await resetPasswordMutation.mutateAsync({
+        id: resetPasswordTarget.id,
+        payload: { newPassword: values.newPassword },
+      });
+      const name = resetPasswordTarget.name;
+      resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
+      setResetPasswordTarget(null);
+      setSuccessInfo({
+        title: 'Password Reset',
+        message: res?.message || `Password for "${name}" has been reset successfully.`,
+      });
+    } catch (err) {
+      toast.error(getUserErrorMessage(err, 'Unable to reset Super Admin password.'));
     }
   };
 
@@ -308,14 +332,6 @@ export function SuperAdminsTab() {
         const isSelf = currentUser?.id === sa.id;
         return (
           <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button
-              variant="ghost"
-              size="icon"
-              title="View details"
-              onClick={() => setDetailId(sa.id)}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
             <Button variant="ghost" size="icon" title="Edit" onClick={() => openEditModal(sa)}>
               <Edit className="h-4 w-4" />
             </Button>
@@ -386,7 +402,6 @@ export function SuperAdminsTab() {
         total={data?.total ?? 0}
         totalPages={data?.totalPages ?? 1}
         onPageChange={setPage}
-        onRowClick={(sa) => setDetailId(sa.id)}
         emptyTitle={
           debouncedSearch ? 'No Super Admins match your search' : 'No Super Admin accounts found'
         }
@@ -399,25 +414,25 @@ export function SuperAdminsTab() {
             <DialogTitle>Create Super Admin</DialogTitle>
           </DialogHeader>
           <form onSubmit={createForm.handleSubmit(handleCreate)} autoComplete="off" className="space-y-4">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="sa-create-name">Full Name</Label>
               <Input id="sa-create-name" placeholder="e.g. Second Super Admin" {...createForm.register('name')} />
               {createForm.formState.errors.name && (
-                <p className="text-xs text-red-600">{createForm.formState.errors.name.message}</p>
+                <p className="!mt-1 text-xs text-red-600">{createForm.formState.errors.name.message}</p>
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="sa-create-username">Username</Label>
               <Input id="sa-create-username" placeholder="e.g. superadmin2" {...createForm.register('username')} />
               {createForm.formState.errors.username && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {createForm.formState.errors.username.message}
                 </p>
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="sa-create-password">Password</Label>
               <div className="relative">
                 <Input
@@ -437,13 +452,10 @@ export function SuperAdminsTab() {
                 </button>
               </div>
               {createForm.formState.errors.password && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {createForm.formState.errors.password.message}
                 </p>
               )}
-              <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-[6px] px-2.5 py-1.5">
-                Share the password securely, as passwords are stored as entered.
-              </p>
             </div>
 
             <DialogFooter>
@@ -484,141 +496,139 @@ export function SuperAdminsTab() {
             />
           ) : (
             <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="sa-edit-name">Full Name</Label>
                 <Input id="sa-edit-name" {...editForm.register('name')} />
                 {editForm.formState.errors.name && (
-                  <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+                  <p className="!mt-1 text-xs text-red-600">{editForm.formState.errors.name.message}</p>
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="sa-edit-username">Username</Label>
                 <Input id="sa-edit-username" {...editForm.register('username')} />
                 {editForm.formState.errors.username && (
-                  <p className="text-xs text-red-600">
+                  <p className="!mt-1 text-xs text-red-600">
                     {editForm.formState.errors.username.message}
                   </p>
                 )}
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="sa-edit-password">New Password</Label>
-                <div className="relative">
-                  <Input
-                    id="sa-edit-password"
-                    type={showEditPassword ? 'text' : 'password'}
-                    disabled={currentUser?.id === editQuery.data.id}
-                    placeholder={
-                      currentUser?.id === editQuery.data.id
-                        ? 'Use Change password from user menu'
-                        : 'Enter new password (6 to 64 characters)'
-                    }
-                    className="pr-10"
-                    {...editForm.register('newPassword')}
-                  />
-                  <button
-                    type="button"
-                    disabled={currentUser?.id === editQuery.data.id}
-                    onClick={() => setShowEditPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-40"
-                    aria-label={showEditPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showEditPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-                {editForm.formState.errors.newPassword && (
-                  <p className="text-xs text-red-600">
-                    {editForm.formState.errors.newPassword.message}
-                  </p>
-                )}
-                <p className="text-[11px] text-slate-500">
-                  {currentUser?.id === editQuery.data.id
-                    ? 'Use Change Password from your profile menu to update your own password.'
-                    : 'Required: enter 6–64 characters to update the password.'}
-                </p>
-              </div>
-
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setEditingSAId('')}>
-                  Cancel
-                </Button>
+              <DialogFooter className="sm:justify-between">
                 <Button
-                  type="submit"
-                  disabled={updateMutation.isPending || resetPasswordMutation.isPending}
+                  type="button"
+                  variant="outline"
+                  disabled={currentUser?.id === editQuery.data.id}
+                  title={
+                    currentUser?.id === editQuery.data.id
+                      ? 'Use Change password from your profile menu'
+                      : 'Reset password'
+                  }
+                  onClick={() => {
+                    const target = editQuery.data;
+                    if (!target) return;
+                    setEditingSAId('');
+                    openResetPasswordModal(target);
+                  }}
                 >
-                  {updateMutation.isPending || resetPasswordMutation.isPending
-                    ? 'Saving...'
-                    : 'Save Changes'}
+                  <KeyRound className="h-4 w-4" />
+                  Reset Password
                 </Button>
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+                  <Button type="button" variant="outline" onClick={() => setEditingSAId('')}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={updateMutation.isPending}>
+                    {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
               </DialogFooter>
             </form>
           )}
         </DialogContent>
       </Dialog>
 
-      {/* Super Admin Details Modal */}
-      <Dialog open={Boolean(detailId)} onOpenChange={(open) => !open && setDetailId('')}>
-        <DialogContent className="max-w-lg">
+      <Dialog
+        open={Boolean(resetPasswordTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setResetPasswordTarget(null);
+            resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Super Admin Details</DialogTitle>
+            <DialogTitle>Reset Super Admin Password</DialogTitle>
           </DialogHeader>
-          {detailQuery.isLoading ? (
-            <LoadingSkeleton rows={4} />
-          ) : detailQuery.isError || !detailQuery.data ? (
-            <ErrorState
-              message={getSuperAdminErrorMessage(
-                detailQuery.error,
-                'Unable to load Super Admin details.'
+          <form
+            onSubmit={resetPasswordForm.handleSubmit(handleResetPasswordSubmit)}
+            autoComplete="off"
+            className="space-y-4"
+          >
+            <p className="text-sm font-medium text-slate-900">
+              {resetPasswordTarget?.name}{' '}
+              <span className="font-normal text-slate-500">@{resetPasswordTarget?.username}</span>
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="sa-reset-password">New Password</Label>
+              <div className="relative">
+                <Input
+                  id="sa-reset-password"
+                  type={showResetPassword ? 'text' : 'password'}
+                  placeholder="6 to 64 characters"
+                  className="pr-10"
+                  {...resetPasswordForm.register('newPassword')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showResetPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {resetPasswordForm.formState.errors.newPassword && (
+                <p className="!mt-1 text-xs text-red-600">
+                  {resetPasswordForm.formState.errors.newPassword.message}
+                </p>
               )}
-              onRetry={() => void detailQuery.refetch()}
-            />
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-slate-50 p-3.5">
-                <div>
-                  <p className="text-base font-semibold text-slate-900">{detailQuery.data.name}</p>
-                  <p className="text-xs text-slate-500">@{detailQuery.data.username}</p>
-                </div>
-                <StatusBadge status={detailQuery.data.status} />
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Role</p>
-                  <p className="font-medium text-slate-900">{detailQuery.data.role}</p>
-                </div>
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Last Login</p>
-                  <p className="font-medium text-slate-900">
-                    {detailQuery.data.lastLoginAt
-                      ? formatDateTime(detailQuery.data.lastLoginAt)
-                      : 'Never'}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Created At</p>
-                  <p className="font-medium text-slate-900">
-                    {formatDateTime(detailQuery.data.createdAt)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Updated At</p>
-                  <p className="font-medium text-slate-900">
-                    {formatDateTime(detailQuery.data.updatedAt)}
-                  </p>
-                </div>
-              </div>
             </div>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDetailId('')}>
-              Close
-            </Button>
-          </DialogFooter>
+            <div className="space-y-2">
+              <Label htmlFor="sa-reset-confirm-password">Confirm Password</Label>
+              <Input
+                id="sa-reset-confirm-password"
+                type={showResetPassword ? 'text' : 'password'}
+                placeholder="Re-enter new password"
+                {...resetPasswordForm.register('confirmPassword')}
+              />
+              {resetPasswordForm.formState.errors.confirmPassword && (
+                <p className="!mt-1 text-xs text-red-600">
+                  {resetPasswordForm.formState.errors.confirmPassword.message}
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setResetPasswordTarget(null);
+                  resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={resetPasswordMutation.isPending}>
+                {resetPasswordMutation.isPending ? 'Resetting...' : 'Reset Password'}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -629,7 +639,7 @@ export function SuperAdminsTab() {
         description={`Are you sure you want to save changes to "${editQuery.data?.name}"?`}
         confirmLabel="Save Changes"
         variant="warning"
-        isLoading={updateMutation.isPending || resetPasswordMutation.isPending}
+        isLoading={updateMutation.isPending}
         onConfirm={confirmEdit}
       />
 

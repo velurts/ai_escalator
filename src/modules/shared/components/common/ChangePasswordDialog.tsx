@@ -17,7 +17,7 @@ import { Label } from '@/modules/shared/components/ui/label';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { authService } from '@/modules/shared/services/authService';
-import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
+import { getReadableErrorMessage, normalizeApiError } from '@/modules/shared/utils/errorHandler';
 
 const changePasswordSchema = z
   .object({
@@ -51,6 +51,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
@@ -79,7 +80,12 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
       setSuccessMessage(res?.message ?? 'Password changed successfully.');
     } catch (err) {
       setPendingValues(null);
-      toast.error(getReadableErrorMessage(err, 'Unable to change password.'));
+      const normalized = normalizeApiError(err);
+      const msg = getReadableErrorMessage(err, 'Unable to change password.');
+      if (normalized.status === 400 && msg.toLowerCase().includes('current password')) {
+        setError('currentPassword', { message: msg });
+      }
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -99,7 +105,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
             <DialogTitle>Change Password</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-4">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="current-password">Current Password</Label>
               <div className="relative">
                 <Input
@@ -119,12 +125,12 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
                 </button>
               </div>
               {errors.currentPassword && (
-                <p className="text-xs text-red-600">{errors.currentPassword.message}</p>
+                <p className="!mt-1 text-xs text-red-600">{errors.currentPassword.message}</p>
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="new-password">New Password (6–64 characters)</Label>
+            <div className="space-y-2">
+              <Label htmlFor="new-password">New Password</Label>
               <div className="relative">
                 <Input
                   id="new-password"
@@ -143,11 +149,11 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
                 </button>
               </div>
               {errors.newPassword && (
-                <p className="text-xs text-red-600">{errors.newPassword.message}</p>
+                <p className="!mt-1 text-xs text-red-600">{errors.newPassword.message}</p>
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="confirm-password">Confirm New Password</Label>
               <Input
                 id="confirm-password"
@@ -156,7 +162,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
                 {...register('confirmPassword')}
               />
               {errors.confirmPassword && (
-                <p className="text-xs text-red-600">{errors.confirmPassword.message}</p>
+                <p className="!mt-1 text-xs text-red-600">{errors.confirmPassword.message}</p>
               )}
             </div>
 

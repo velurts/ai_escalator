@@ -43,6 +43,7 @@ interface BackendDevice {
   streamUrl?: string | null;
   lastHealth?: Record<string, unknown> | null;
   currentAssignment?: BackendDeviceAssignment | null;
+  lastAssignment?: BackendDeviceAssignment | null;
   assignments?: BackendDeviceAssignment[];
 }
 
@@ -88,6 +89,9 @@ function mapDevice(raw: BackendDevice): Device {
     ...(raw.streamUrl !== undefined ? { streamUrl: raw.streamUrl } : {}),
     ...(raw.lastHealth !== undefined ? { lastHealth: raw.lastHealth } : {}),
     currentAssignment: raw.currentAssignment ? mapAssignment(raw.currentAssignment) : null,
+    ...(raw.lastAssignment !== undefined
+      ? { lastAssignment: raw.lastAssignment ? mapAssignment(raw.lastAssignment) : null }
+      : {}),
     ...(raw.assignments ? { assignments: raw.assignments.map(mapAssignment) } : {}),
   };
 }
@@ -122,6 +126,10 @@ export const deviceService = {
       limit: params?.limit ?? 10,
       status: params?.status && params.status !== 'ALL' ? params.status : 'all',
     };
+
+    if (params?.excludeStatus?.trim() && query.status === 'all') {
+      query.excludeStatus = params.excludeStatus.trim();
+    }
 
     if (params?.search?.trim()) {
       query.search = params.search.trim();
@@ -158,6 +166,26 @@ export const deviceService = {
       total: pagination.total,
       totalPages: Math.max(1, pagination.totalPages),
     };
+  },
+
+  async getAllAssignedDevices(orgId: string | number): Promise<Device[]> {
+    const items: Device[] = [];
+    let page = 1;
+    let totalPages = 1;
+
+    do {
+      const response = await deviceService.getDevices({
+        page,
+        limit: 100,
+        orgId,
+        status: 'ASSIGNED',
+      });
+      items.push(...response.items);
+      totalPages = response.totalPages;
+      page += 1;
+    } while (page <= totalPages);
+
+    return items;
   },
 
   async getDeviceById(id: string): Promise<Device> {

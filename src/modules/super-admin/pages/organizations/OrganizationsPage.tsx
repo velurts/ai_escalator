@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Building2, Edit, Eye, MapPin, Plus, Power, Trash2 } from 'lucide-react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/modules/shared/components/ui/button';
@@ -19,7 +19,6 @@ import { Select } from '@/modules/shared/components/ui/select';
 import { Switch } from '@/modules/shared/components/ui/switch';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
-import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
@@ -29,8 +28,6 @@ import { StatCard } from '@/modules/shared/components/common/StatCard';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
-import { useSites } from '@/modules/admin/queries/siteQueries';
-import { useCameras } from '@/modules/shared/queries/cameraQueries';
 import {
   useCreateOrganization,
   useOrganization,
@@ -45,7 +42,7 @@ import {
 } from '@/modules/super-admin/services/organizationService';
 import { useDebounce } from '@/modules/shared/hooks/useDebounce';
 import { useAppSelector } from '@/redux/hooks';
-import type { EntityStatus, EquipmentType, Organization } from '@/modules/shared/types';
+import type { EntityStatus, Organization } from '@/modules/shared/types';
 import { formatDate } from '@/modules/shared/utils/formatters';
 
 const placeRowSchema = z.object({
@@ -93,19 +90,30 @@ type OrgFormValues = z.infer<typeof orgSchema>;
 
 export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?: boolean }) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const currentUser = useAppSelector((s) => s.auth.user);
   const isSuperAdmin = currentUser?.role === 'Super Admin';
+  const detailsRoute = (orgId: string) =>
+    isSuperAdmin
+      ? ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS(orgId)
+      : ROUTES.ADMIN.ORGANIZATION_DETAILS(orgId);
+  const dashboardRoute = isSuperAdmin ? ROUTES.SUPER_ADMIN.DASHBOARD : ROUTES.ADMIN.DASHBOARD;
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
-  const [sortBy, setSortBy] = useState('createdAt');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   const [createOpen, setCreateOpen] = useState(defaultOpenAdd && isSuperAdmin);
   const [editingOrgId, setEditingOrgId] = useState<string>('');
+  const editParam = isSuperAdmin ? (searchParams.get('edit') ?? '') : '';
+  const activeEditingOrgId = editingOrgId || editParam;
   const [formError, setFormError] = useState<string>('');
+  const [removedState, setRemovedState] = useState<{ orgId: string; ids: string[] }>({
+    orgId: '',
+    ids: [],
+  });
+  const removedPlaceIds = removedState.orgId === activeEditingOrgId ? removedState.ids : [];
   const [pendingEdit, setPendingEdit] = useState<{
     id: string;
     name: string;
@@ -119,39 +127,33 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     pageSize: 10,
     search: debouncedSearch,
     status: statusFilter,
-    sortBy,
-    sortOrder,
   });
 
-  const { data: allOrgsSummary } = useOrganizations({ page: 1, pageSize: 100, status: 'all' });
-  const { data: allSitesData } = useSites({ pageSize: 500 });
-  const { data: allCamerasData } = useCameras({ pageSize: 500 });
-  const editingOrgQuery = useOrganization(editingOrgId);
+  const { data: allOrgsSummary } = useOrganizations({ page: 1, pageSize: 1, status: 'all' });
+  const { data: activeOrgsSummary } = useOrganizations({
+    page: 1,
+    pageSize: 1,
+    status: 'active',
+  });
+  const { data: inactiveOrgsSummary } = useOrganizations({
+    page: 1,
+    pageSize: 1,
+    status: 'inactive',
+  });
+  const editingOrgQuery = useOrganization(isSuperAdmin ? activeEditingOrgId : '');
 
-  const allSites = allSitesData?.items ?? [];
-  const allCameras = allCamerasData?.items ?? [];
-
-  const getOrgSiteCount = (org: Organization) =>
-    org.placesCount ?? allSites.filter((s) => s.organizationId === org.id).length;
-
-  const getOrgEquipmentTypes = (orgId: string): EquipmentType[] => {
-    const types = new Set<EquipmentType>();
-    allSites
-      .filter((s) => s.organizationId === orgId)
-      .forEach((s) => s.equipmentTypes?.forEach((t) => types.add(t)));
-    allCameras
-      .filter((c) => c.organizationId === orgId && c.equipmentType)
-      .forEach((c) => {
-        if (c.equipmentType) types.add(c.equipmentType);
-      });
-    return Array.from(types);
+  const clearEditParam = () => {
+    if (searchParams.has('edit')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('edit');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const totalOrganizations = allOrgsSummary?.total ?? data?.total ?? 0;
-  const activeOrganizations = (allOrgsSummary?.items ?? []).filter(
-    (o) => o.status === 'Active'
-  ).length;
-  const inactiveOrganizations = totalOrganizations - activeOrganizations;
+  const activeOrganizations = activeOrgsSummary?.total ?? 0;
+  const inactiveOrganizations =
+    inactiveOrgsSummary?.total ?? Math.max(0, totalOrganizations - activeOrganizations);
 
   const createOrg = useCreateOrganization();
   const updateOrg = useUpdateOrganization();
@@ -178,12 +180,12 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   });
 
   const watchedPlaces = useWatch({ control, name: 'places' });
-  const isEditing = Boolean(editingOrgId);
+  const isEditing = Boolean(activeEditingOrgId);
   const loadedEditOrg = editingOrgQuery.data;
   const isEditingInactiveOrg = Boolean(isEditing && loadedEditOrg && !loadedEditOrg.isActive);
 
   useEffect(() => {
-    if (editingOrgId && editingOrgQuery.data) {
+    if (activeEditingOrgId && editingOrgQuery.data) {
       const org = editingOrgQuery.data;
       reset({
         name: org.name,
@@ -198,10 +200,12 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         })),
       });
     }
-  }, [editingOrgId, editingOrgQuery.data, reset]);
+  }, [activeEditingOrgId, editingOrgQuery.data, reset]);
 
   const openCreateModal = () => {
+    clearEditParam();
     setFormError('');
+    setRemovedState({ orgId: '', ids: [] });
     setEditingOrgId('');
     setPendingEdit(null);
     reset({
@@ -212,7 +216,9 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   };
 
   const openEditModal = (org: Organization) => {
+    clearEditParam();
     setFormError('');
+    setRemovedState({ orgId: org.id, ids: [] });
     setCreateOpen(false);
     setPendingEdit(null);
     reset({
@@ -223,10 +229,25 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   };
 
   const closeFormModal = () => {
+    clearEditParam();
     setCreateOpen(false);
     setEditingOrgId('');
     setPendingEdit(null);
     setFormError('');
+    setRemovedState({ orgId: '', ids: [] });
+  };
+
+  const handleRemovePlaceRow = (index: number, placeId?: string) => {
+    if (placeId && activeEditingOrgId) {
+      setRemovedState((prev) => {
+        const currentIds = prev.orgId === activeEditingOrgId ? prev.ids : [];
+        return {
+          orgId: activeEditingOrgId,
+          ids: currentIds.includes(placeId) ? currentIds : [...currentIds, placeId],
+        };
+      });
+    }
+    remove(index);
   };
 
   const onSubmit = async (values: OrgFormValues) => {
@@ -292,8 +313,15 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       if (changedOrNewPlaces.length > 0) {
         payload.places = changedOrNewPlaces;
       }
+      if (removedPlaceIds.length > 0) {
+        payload.removePlaceIds = removedPlaceIds;
+      }
 
-      if (payload.name === undefined && payload.places === undefined) {
+      if (
+        payload.name === undefined &&
+        payload.places === undefined &&
+        payload.removePlaceIds === undefined
+      ) {
         toast.info('No changes to save.');
         return;
       }
@@ -348,6 +376,26 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       });
     } catch (err) {
       const msg = getOrganizationErrorMessage(err, 'Failed to update organization.');
+      const attemptedRemovals = pendingEdit.payload.removePlaceIds?.map(String) ?? [];
+      if (attemptedRemovals.length > 0 && loadedEditOrg?.places) {
+        const presentIds = new Set(
+          (watchedPlaces ?? []).map((p) => p.placeId).filter((id): id is string => Boolean(id))
+        );
+        for (const place of loadedEditOrg.places) {
+          if (attemptedRemovals.includes(place.id) && !presentIds.has(place.id)) {
+            append({
+              placeId: place.id,
+              name: place.name,
+              type: place.type,
+              address: place.address ?? '',
+              city: place.city ?? '',
+              isActive: place.isActive,
+              activeDevices: place.activeDevices,
+            });
+          }
+        }
+        setRemovedState({ orgId: activeEditingOrgId, ids: [] });
+      }
       setPendingEdit(null);
       setFormError(msg);
       toast.error(msg);
@@ -372,34 +420,23 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     }
   };
 
-  const handleSort = (key: string) => {
-    if (sortBy === key) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortBy(key);
-      setSortOrder('asc');
-    }
-  };
-
   const columns: ColumnDef<Organization>[] = [
     {
       key: 'name',
       header: 'Organization',
-      sortable: true,
       render: (org) => (
         <div className="flex items-center gap-2.5">
           <div>
             <p className="font-semibold text-slate-900">{org.name}</p>
-            {/* <p className="text-xs text-slate-500">ID: {org.id}</p> */}
           </div>
         </div>
       ),
     },
     {
       key: 'placesCount',
-      header: 'Active Locations',
+      header: 'Locations',
       render: (org) => {
-        const count = getOrgSiteCount(org);
+        const count = org.placesCount ?? org.places?.length ?? 0;
         return (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
             {count} {count === 1 ? 'Location' : 'Locations'}
@@ -408,27 +445,13 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       },
     },
     {
-      key: 'equipment',
-      header: 'Equipment',
-      render: (org) => {
-        const eqTypes = getOrgEquipmentTypes(org.id);
-        return eqTypes.length > 0 ? (
-          <EquipmentBadge equipmentTypes={eqTypes} />
-        ) : (
-          <span className="text-xs text-slate-400">—</span>
-        );
-      },
-    },
-    {
       key: 'status',
       header: 'Status',
-      sortable: true,
       render: (org) => <StatusBadge status={org.status} />,
     },
     {
       key: 'createdAt',
       header: 'Created',
-      sortable: true,
       render: (org) => <span className="text-xs text-slate-500">{formatDate(org.createdAt)}</span>,
     },
     {
@@ -440,7 +463,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
             variant="ghost"
             size="icon"
             title="View details"
-            onClick={() => navigate(ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS(org.id))}
+            onClick={() => navigate(detailsRoute(org.id))}
           >
             <Eye className="h-4 w-4" />
           </Button>
@@ -465,15 +488,14 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     },
   ];
 
-  const modalOpen = createOpen || isEditing;
+  const modalOpen = isSuperAdmin && (createOpen || isEditing);
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Organization Management"
-        description="Create, edit, and manage customer organizations and their locations."
         breadcrumbs={[
-          { label: 'Dashboard', to: ROUTES.SUPER_ADMIN.DASHBOARD },
+          { label: 'Dashboard', to: dashboardRoute },
           { label: 'Organizations' },
         ]}
         actions={
@@ -491,14 +513,12 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         <StatCard
           title="Total Organizations"
           value={totalOrganizations}
-          subtitle={`${activeOrganizations} active`}
           icon={<Building2 className="h-5 w-5" />}
           accentColor="primary"
         />
         <StatCard
           title="Inactive Organizations"
           value={inactiveOrganizations}
-          subtitle="Deactivated accounts"
           icon={<MapPin className="h-5 w-5" />}
           accentColor="warning"
         />
@@ -537,9 +557,6 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         isError={isError}
         errorMessage={getOrganizationErrorMessage(error, 'Unable to load organizations.')}
         onRetry={() => void refetch()}
-        sortBy={sortBy}
-        sortOrder={sortOrder}
-        onSort={handleSort}
         page={data?.page ?? page}
         pageSize={data?.pageSize ?? 10}
         total={data?.total ?? 0}
@@ -548,7 +565,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         emptyTitle={
           debouncedSearch ? 'No organizations match your search' : 'No organizations found'
         }
-        onRowClick={(o) => navigate(ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS(o.id))}
+        onRowClick={(o) => navigate(detailsRoute(o.id))}
       />
 
       {/* Create / Edit Organization & Locations Modal */}
@@ -570,30 +587,29 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
             />
           ) : (
             <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-4">
-              {formError && (
-                <div className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                  {formError}
+              <div className="collapse-panel" data-open={Boolean(formError)}>
+                <div className="collapse-panel-inner">
+                  {formError && (
+                    <div className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                      {formError}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="org-name">Organization Name</Label>
                 <Input
                   id="org-name"
                   placeholder="e.g. Central Mall"
                   {...register('name')}
                 />
-                {errors.name && <p className="text-xs text-red-600">{errors.name.message}</p>}
+                {errors.name && <p className="!mt-1 text-xs text-red-600">{errors.name.message}</p>}
               </div>
 
-              <div className="space-y-3 border-t border-[#E2E8F0] pt-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <Label>Locations</Label>
-                    <p className="text-xs text-slate-500">
-                      Each location represents one Lift or Escalator unit.
-                    </p>
-                  </div>
+              <div className="space-y-4 border-t border-[#E2E8F0] pt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <Label>Locations</Label>
                   <Button
                     type="button"
                     size="sm"
@@ -619,12 +635,14 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                   </Button>
                 </div>
 
-                {isEditingInactiveOrg && (
-                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-2.5 py-1.5">
-                    This organization is deactivated. You can update existing details, but new
-                    locations cannot be added until it is reactivated.
-                  </p>
-                )}
+                <div className="collapse-panel" data-open={isEditingInactiveOrg}>
+                  <div className="collapse-panel-inner">
+                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+                      This organization is deactivated. You can update existing details, but new
+                      locations cannot be added until it is reactivated.
+                    </p>
+                  </div>
+                </div>
 
                 {fields.length === 0 ? (
                   <p className="rounded-[8px] border border-dashed border-[#E2E8F0] px-3 py-4 text-center text-xs text-slate-400">
@@ -641,7 +659,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                       return (
                         <div
                           key={field.id}
-                          className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2.5"
+                          className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4 animate-card-enter"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-slate-700">
@@ -649,7 +667,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                               {isExistingPlace ? '' : ' (New)'}
                             </span>
                             <div className="flex items-center gap-3">
-                              {isExistingPlace ? (
+                              {isExistingPlace && (
                                 <div className="flex items-center gap-2">
                                   <span className="text-xs text-slate-600">Active</span>
                                   <Switch
@@ -663,34 +681,39 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                                     aria-label={`Toggle active state for location ${index + 1}`}
                                   />
                                 </div>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700"
-                                  title="Remove location"
-                                  onClick={() => remove(index)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
                               )}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                disabled={isExistingPlace && hasActiveDevices}
+                                className="h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
+                                title={
+                                  isExistingPlace && hasActiveDevices
+                                    ? 'Cannot remove location with active devices'
+                                    : 'Remove location'
+                                }
+                                aria-label={`Remove location ${index + 1}`}
+                                onClick={() => handleRemovePlaceRow(index, rowValue?.placeId)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            <div className="space-y-1">
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
                               <Label className="text-xs">Location Name</Label>
                               <Input
                                 placeholder="e.g. Atrium Lift 1"
                                 {...register(`places.${index}.name`)}
                               />
                               {rowErrors?.name && (
-                                <p className="text-xs text-red-600">{rowErrors.name.message}</p>
+                                <p className="!mt-1 text-xs text-red-600">{rowErrors.name.message}</p>
                               )}
                             </div>
 
-                            <div className="space-y-1">
+                            <div className="space-y-2">
                               <Label className="text-xs">Type</Label>
                               <Select
                                 disabled={hasActiveDevices}
@@ -701,39 +724,39 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                                 {...register(`places.${index}.type`)}
                               />
                               {rowErrors?.type && (
-                                <p className="text-xs text-red-600">{rowErrors.type.message}</p>
+                                <p className="!mt-1 text-xs text-red-600">{rowErrors.type.message}</p>
                               )}
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            <div className="space-y-1">
-                              <Label className="text-xs">Address (optional)</Label>
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                              <Label className="text-xs">Address</Label>
                               <Input
                                 placeholder="e.g. Main Concourse"
                                 {...register(`places.${index}.address`)}
                               />
                               {rowErrors?.address && (
-                                <p className="text-xs text-red-600">{rowErrors.address.message}</p>
+                                <p className="!mt-1 text-xs text-red-600">{rowErrors.address.message}</p>
                               )}
                             </div>
 
-                            <div className="space-y-1">
-                              <Label className="text-xs">City (optional)</Label>
+                            <div className="space-y-2">
+                              <Label className="text-xs">City</Label>
                               <Input
                                 placeholder="e.g. Metropolis"
                                 {...register(`places.${index}.city`)}
                               />
                               {rowErrors?.city && (
-                                <p className="text-xs text-red-600">{rowErrors.city.message}</p>
+                                <p className="!mt-1 text-xs text-red-600">{rowErrors.city.message}</p>
                               )}
                             </div>
                           </div>
 
                           {hasActiveDevices && (
                             <p className="text-[11px] text-amber-700">
-                              Type and Active status are locked while a device is currently assigned
-                              ({rowValue?.activeDevices} active).
+                              Type, Active status, and removal are locked while a device is
+                              currently assigned ({rowValue?.activeDevices} active).
                             </p>
                           )}
                         </div>
@@ -766,7 +789,11 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         open={Boolean(pendingEdit)}
         onOpenChange={(open) => !open && setPendingEdit(null)}
         title="Confirm Organization Update"
-        description={`Are you sure you want to save changes to "${pendingEdit?.name}"?`}
+        description={
+          pendingEdit?.payload.removePlaceIds?.length
+            ? `Save changes to "${pendingEdit.name}" and permanently remove ${pendingEdit.payload.removePlaceIds.length} unused location(s)?`
+            : `Are you sure you want to save changes to "${pendingEdit?.name}"?`
+        }
         confirmLabel="Save Changes"
         variant="warning"
         isLoading={updateOrg.isPending}

@@ -272,7 +272,10 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
                 zIndex: 100,
                 pointerEvents: 'auto',
               }}
-              className="pointer-events-auto max-h-60 overflow-y-auto rounded-[10px] border border-[#E2E8F0] bg-white p-1 shadow-[0_12px_30px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.08)]"
+              className={cn(
+                'pointer-events-auto max-h-60 overflow-y-auto rounded-[10px] border border-[#E2E8F0] bg-white p-1 shadow-[0_12px_30px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.08)] animate-dropdown-in',
+                menuPos.openUpward ? 'origin-bottom' : 'origin-top'
+              )}
             >
               {allOptions.length === 0 ? (
                 <div className="px-3 py-2 text-xs text-slate-400">No options available</div>

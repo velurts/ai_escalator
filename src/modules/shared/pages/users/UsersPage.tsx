@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Edit,
@@ -39,13 +39,12 @@ import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { AdminsTab } from '@/modules/super-admin/pages/users/AdminsTab';
 import { SuperAdminsTab } from '@/modules/super-admin/pages/users/SuperAdminsTab';
+import { UserAccessFields } from './UserAccessFields';
 import { ROUTES } from '@/config/routes';
 import { useDebounce } from '@/modules/shared/hooks/useDebounce';
-import { useCameras } from '@/modules/shared/queries/cameraQueries';
-import {
-  useOrganization,
-  useOrganizations,
-} from '@/modules/super-admin/queries/organizationQueries';
+import { useAllAssignedDevices } from '@/modules/shared/queries/deviceQueries';
+import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
+import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import {
   useCreateUser,
   useResetUserPassword,
@@ -105,12 +104,6 @@ const editUserSchema = z.object({
       USERNAME_REGEX,
       'Username may contain only lowercase letters, numbers, dots, underscores, and hyphens'
     ),
-  newPassword: z
-    .string()
-    .refine((val) => val === '' || (val.length >= 6 && val.length <= 64), {
-      message: 'Password must be between 6 and 64 characters',
-    })
-    .optional(),
 });
 
 const resetPasswordSchema = z
@@ -181,23 +174,19 @@ export function UsersPage({
   const [createDeviceIds, setCreateDeviceIds] = useState<string[]>([]);
 
   const [editingUserId, setEditingUserId] = useState<string>('');
-  const [showEditPassword, setShowEditPassword] = useState(false);
   const [editNotif, setEditNotif] = useState<NotificationDraft>(emptyNotificationDraft);
   const [pendingEdit, setPendingEdit] = useState<{
     id: string;
     name: string;
     payload: UpdateUserPayload;
-    newPassword?: string;
   } | null>(null);
 
   const [accessUser, setAccessUser] = useState<User | null>(null);
-  const [accessFromCreate, setAccessFromCreate] = useState(false);
   const [accessTypeOverride, setAccessTypeOverride] = useState<UserAccessType | null>(null);
   const [placeIdsOverride, setPlaceIdsOverride] = useState<string[] | null>(null);
   const [deviceIdsOverride, setDeviceIdsOverride] = useState<string[] | null>(null);
   const [accessError, setAccessError] = useState('');
 
-  const [detailUserId, setDetailUserId] = useState<string>('');
   const [togglingUser, setTogglingUser] = useState<User | null>(null);
   const [resetPasswordUser, setResetPasswordUser] = useState<User | null>(null);
   const [showResetPassword, setShowResetPassword] = useState(false);
@@ -205,8 +194,7 @@ export function UsersPage({
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   // Backend scopes GET /api/organizations to assigned orgs for ADMIN
-  const { data: orgsData } = useOrganizations({ page: 1, pageSize: 100, status: 'all' });
-  const orgs = orgsData?.items ?? [];
+  const { data: orgs = [] } = useAllOrganizations({ status: 'all' });
   const activeOrgs = orgs.filter((o) => o.status === 'Active');
 
   const { data, isLoading, isError, error, refetch } = useUsers({
@@ -217,17 +205,22 @@ export function UsersPage({
     status: statusFilter === 'ALL' ? 'all' : statusFilter.toLowerCase(),
   });
 
-  const detailUserQuery = useUser(detailUserId);
   const editingUserQuery = useUser(editingUserId);
 
   const accessUserId = accessUser?.id ?? '';
   const accessOrgId = accessUser?.orgId ?? accessUser?.organizationId ?? '';
   const userAccessQuery = useUserAccess(accessUserId);
-  const accessOrgQuery = useOrganization(accessOrgId);
-  const accessCamerasQuery = useCameras({
-    organizationId: accessOrgId || undefined,
-    pageSize: 500,
-  });
+  const accessPlacesQuery = useAllPlaces(
+    {
+      orgId: accessOrgId || undefined,
+      status: 'active',
+    },
+    Boolean(accessUser) && Boolean(accessOrgId)
+  );
+  const accessDevicesQuery = useAllAssignedDevices(
+    accessOrgId,
+    Boolean(accessUser) && Boolean(accessOrgId)
+  );
 
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
@@ -245,12 +238,24 @@ export function UsersPage({
     },
   });
 
+  const watchedCreateOrgId = useWatch({ control: createForm.control, name: 'orgId' });
+  const createPlacesQuery = useAllPlaces(
+    {
+      orgId: watchedCreateOrgId || undefined,
+      status: 'active',
+    },
+    createOpen && Boolean(watchedCreateOrgId)
+  );
+  const createDevicesQuery = useAllAssignedDevices(
+    watchedCreateOrgId,
+    createOpen && Boolean(watchedCreateOrgId)
+  );
+
   const editForm = useForm<EditUserFormValues>({
     resolver: zodResolver(editUserSchema),
     defaultValues: {
       name: '',
       username: '',
-      newPassword: '',
     },
   });
 
@@ -268,30 +273,9 @@ export function UsersPage({
       editForm.reset({
         name: u.name ?? u.fullName,
         username: u.username,
-        newPassword: '',
       });
     }
   }, [editingUserId, editingUserQuery.data, editForm]);
-
-  const watchedCreateOrgId = useWatch({ control: createForm.control, name: 'orgId' });
-  const createOrgQuery = useOrganization(createOpen && watchedCreateOrgId ? watchedCreateOrgId : '');
-  const createCamerasQuery = useCameras({
-    organizationId: createOpen && watchedCreateOrgId ? watchedCreateOrgId : undefined,
-    pageSize: 500,
-  });
-
-  const createActivePlaces = useMemo(
-    () => (createOrgQuery.data?.places ?? []).filter((p) => p.isActive),
-    [createOrgQuery.data?.places]
-  );
-
-  const createAssignedDevices = useMemo(
-    () =>
-      (createCamerasQuery.data?.items ?? []).filter(
-        (c) => Boolean(c.siteId) && c.isActive
-      ),
-    [createCamerasQuery.data?.items]
-  );
 
   const accessTypeDraft: UserAccessType =
     accessTypeOverride ?? userAccessQuery.data?.accessType ?? accessUser?.accessType ?? 'SELECTED';
@@ -300,18 +284,8 @@ export function UsersPage({
   const selectedDeviceIds =
     deviceIdsOverride ?? userAccessQuery.data?.devices.map((d) => d.id) ?? [];
 
-  const activeOrgPlaces = useMemo(
-    () => (accessOrgQuery.data?.places ?? []).filter((p) => p.isActive),
-    [accessOrgQuery.data?.places]
-  );
-
-  const assignedOrgDevices = useMemo(
-    () =>
-      (accessCamerasQuery.data?.items ?? []).filter(
-        (c) => Boolean(c.siteId) && c.isActive
-      ),
-    [accessCamerasQuery.data?.items]
-  );
+  const activeOrgPlaces = accessPlacesQuery.data ?? [];
+  const assignedOrgDevices = accessDevicesQuery.data ?? [];
 
   const addEmailToDraft = (
     setter: React.Dispatch<React.SetStateAction<NotificationDraft>>,
@@ -404,11 +378,9 @@ export function UsersPage({
 
   const openEditModal = (u: User) => {
     setPendingEdit(null);
-    setShowEditPassword(false);
     editForm.reset({
       name: u.name ?? u.fullName,
       username: u.username,
-      newPassword: '',
     });
     setEditNotif({
       emails: u.emails ?? [],
@@ -424,9 +396,8 @@ export function UsersPage({
     setEditingUserId(u.id);
   };
 
-  const openManageAccessModal = (u: User, fromCreate = false) => {
+  const openManageAccessModal = (u: User) => {
     setAccessError('');
-    setAccessFromCreate(fromCreate);
     setAccessTypeOverride(null);
     setPlaceIdsOverride(null);
     setDeviceIdsOverride(null);
@@ -457,21 +428,17 @@ export function UsersPage({
         username: values.username.trim().toLowerCase(),
         password: values.password,
         orgId: values.orgId,
+        accessType: createAccessType,
+        ...(createAccessType === 'SELECTED'
+          ? {
+              placeIds: createPlaceIds,
+              deviceIds: createDeviceIds,
+            }
+          : {}),
         emails: createNotif.emails,
         mobile: cleanedMobile,
         emailNotificationEnabled: createNotif.emailNotificationEnabled,
         smsNotificationEnabled: createNotif.smsNotificationEnabled,
-      });
-      await updateUserAccess.mutateAsync({
-        id: created.id,
-        payload:
-          createAccessType === 'ALL'
-            ? { accessType: 'ALL' }
-            : {
-                accessType: 'SELECTED',
-                placeIds: createPlaceIds,
-                deviceIds: createDeviceIds,
-              },
       });
       setCreateOpen(false);
       createForm.reset();
@@ -482,11 +449,11 @@ export function UsersPage({
       setSuccessInfo({
         title: 'User Created',
         message: isEmptySelected
-          ? `"${created.name ?? created.fullName}" created. Warning: Selected access has no sites or devices checked, so this user will see nothing.`
+          ? `"${created.name ?? created.fullName}" created. Warning: Selected access has no locations or devices checked, so this user will see nothing.`
           : `"${created.name ?? created.fullName}" has been created with ${
               createAccessType === 'ALL'
-                ? 'All sites and devices'
-                : `${createPlaceIds.length} site(s) and ${createDeviceIds.length} device(s)`
+                ? 'All locations and devices'
+                : `${createPlaceIds.length} location(s) and ${createDeviceIds.length} device(s)`
             } access.`,
       });
     } catch (err) {
@@ -537,10 +504,7 @@ export function UsersPage({
       payload.smsNotificationEnabled = editNotif.smsNotificationEnabled;
     }
 
-    const newPassword = values.newPassword ?? '';
-    const hasPasswordChange = newPassword.length > 0 && currentUser?.id !== loaded.id;
-
-    if (Object.keys(payload).length === 0 && !hasPasswordChange) {
+    if (Object.keys(payload).length === 0) {
       toast.info('No changes to save.');
       return;
     }
@@ -549,26 +513,16 @@ export function UsersPage({
       id: loaded.id,
       name: trimmedName,
       payload,
-      ...(hasPasswordChange ? { newPassword } : {}),
     });
   };
 
   const confirmEdit = async () => {
-    if (!pendingEdit || updateUser.isPending || resetUserPassword.isPending) return;
-    const hasProfileChange = Object.keys(pendingEdit.payload).length > 0;
+    if (!pendingEdit || updateUser.isPending) return;
     try {
-      if (hasProfileChange) {
-        await updateUser.mutateAsync({
-          id: pendingEdit.id,
-          payload: pendingEdit.payload,
-        });
-      }
-      if (pendingEdit.newPassword) {
-        await resetUserPassword.mutateAsync({
-          id: pendingEdit.id,
-          payload: { newPassword: pendingEdit.newPassword },
-        });
-      }
+      await updateUser.mutateAsync({
+        id: pendingEdit.id,
+        payload: pendingEdit.payload,
+      });
       const updatedName = pendingEdit.name;
       setPendingEdit(null);
       setEditingUserId('');
@@ -578,9 +532,7 @@ export function UsersPage({
       });
     } catch (err) {
       const normalized = normalizeApiError(err);
-      const msg = hasProfileChange
-        ? getUserErrorMessage(err, 'Unable to update user.')
-        : getUserErrorMessage(err, 'Unable to update user password.');
+      const msg = getUserErrorMessage(err, 'Unable to update user.');
       if (normalized.status === 409) {
         editForm.setError('username', { message: 'Username already taken.' });
       } else if (msg.toLowerCase().includes('email notification')) {
@@ -689,8 +641,8 @@ export function UsersPage({
       if (normalized.status === 400) {
         void Promise.all([
           userAccessQuery.refetch(),
-          accessOrgQuery.refetch(),
-          accessCamerasQuery.refetch(),
+          accessPlacesQuery.refetch(),
+          accessDevicesQuery.refetch(),
         ]);
       }
     }
@@ -701,14 +653,14 @@ export function UsersPage({
     setter: React.Dispatch<React.SetStateAction<NotificationDraft>>,
     idPrefix: string
   ) => (
-    <div className="space-y-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+    <div className="space-y-4 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
       <p className="text-xs font-semibold text-slate-700">Notification Settings</p>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor={`${idPrefix}-email-input`} className="text-xs">
-          Emails (up to 5)
+          Emails
         </Label>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <Input
             id={`${idPrefix}-email-input`}
             type="email"
@@ -727,20 +679,22 @@ export function UsersPage({
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            className="shrink-0"
             onClick={() => addEmailToDraft(setter, draft)}
             disabled={draft.emails.length >= 5}
           >
             Add
           </Button>
         </div>
-        {draft.emailError && <p className="text-xs text-red-600">{draft.emailError}</p>}
+        {draft.emailError && (
+          <p className="!mt-1 text-xs text-red-600 animate-card-enter">{draft.emailError}</p>
+        )}
         {draft.emails.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
+          <div className="flex flex-wrap gap-2 pt-1">
             {draft.emails.map((email) => (
               <span
                 key={email}
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs text-slate-700"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs text-slate-700 animate-card-enter"
               >
                 {email}
                 <button
@@ -757,9 +711,9 @@ export function UsersPage({
         )}
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor={`${idPrefix}-mobile`} className="text-xs">
-          Mobile Number (optional, 10–15 digits)
+          Mobile Number
         </Label>
         <Input
           id={`${idPrefix}-mobile`}
@@ -774,12 +728,14 @@ export function UsersPage({
             }))
           }
         />
-        {draft.mobileError && <p className="text-xs text-red-600">{draft.mobileError}</p>}
+        {draft.mobileError && (
+          <p className="!mt-1 text-xs text-red-600 animate-card-enter">{draft.mobileError}</p>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-1">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 py-2">
+          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2.5">
             <span className="text-xs font-medium text-slate-700">Email alerts</span>
             <Switch
               checked={draft.emailNotificationEnabled}
@@ -794,12 +750,12 @@ export function UsersPage({
             />
           </div>
           {draft.emailSwitchError && (
-            <p className="text-[11px] text-red-600">{draft.emailSwitchError}</p>
+            <p className="text-[11px] text-red-600 animate-card-enter">{draft.emailSwitchError}</p>
           )}
         </div>
 
         <div className="space-y-1">
-          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 py-2">
+          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2.5">
             <span className="text-xs font-medium text-slate-700">SMS alerts</span>
             <Switch
               checked={draft.smsNotificationEnabled}
@@ -814,7 +770,7 @@ export function UsersPage({
             />
           </div>
           {draft.smsSwitchError && (
-            <p className="text-[11px] text-red-600">{draft.smsSwitchError}</p>
+            <p className="text-[11px] text-red-600 animate-card-enter">{draft.smsSwitchError}</p>
           )}
         </div>
       </div>
@@ -853,17 +809,48 @@ export function UsersPage({
     {
       key: 'accessType',
       header: 'Access',
-      render: (u) => (
-        <span
-          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-            u.accessType === 'ALL'
-              ? 'bg-emerald-50 text-[#123B32] border border-emerald-200'
-              : 'bg-slate-100 text-slate-700 border border-slate-200'
-          }`}
-        >
-          {u.accessType === 'ALL' ? 'All' : 'Selected'}
-        </span>
-      ),
+      render: (u) => {
+        if (u.accessType === 'ALL') {
+          return (
+            <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-[#123B32]">
+              All Locations &amp; Devices
+            </span>
+          );
+        }
+
+        const places = u.accessPlaces ?? [];
+        const devices = u.accessDevices ?? [];
+
+        if (places.length === 0 && devices.length === 0) {
+          return (
+            <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+              No access assigned
+            </span>
+          );
+        }
+
+        return (
+          <div className="flex flex-wrap gap-1.5 min-w-[220px] max-w-[360px]">
+            {places.map((place) => (
+              <span
+                key={`p-${place.id}`}
+                className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-[#123B32]"
+              >
+                {place.name} · All devices
+              </span>
+            ))}
+            {devices.map((dev) => (
+              <span
+                key={`d-${dev.id}`}
+                className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+              >
+                {dev.place ? `${dev.place.name} · ` : ''}
+                {dev.name || dev.serialNo}
+              </span>
+            ))}
+          </div>
+        );
+      },
     },
     {
       key: 'alerts',
@@ -927,14 +914,6 @@ export function UsersPage({
         const isSelf = currentUser?.id === u.id;
         return (
           <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button
-              variant="ghost"
-              size="icon"
-              title="View details"
-              onClick={() => setDetailUserId(u.id)}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
             <Button variant="ghost" size="icon" title="Edit user" onClick={() => openEditModal(u)}>
               <Edit className="h-4 w-4" />
             </Button>
@@ -942,18 +921,9 @@ export function UsersPage({
               variant="ghost"
               size="icon"
               title="Manage access"
-              onClick={() => openManageAccessModal(u, false)}
+              onClick={() => openManageAccessModal(u)}
             >
               <SlidersHorizontal className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              title={isSelf ? 'Use Change password from user menu' : 'Reset password'}
-              disabled={isSelf}
-              onClick={() => openResetPasswordModal(u)}
-            >
-              <KeyRound className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
@@ -1028,7 +998,6 @@ export function UsersPage({
         total={data?.total ?? 0}
         totalPages={data?.totalPages ?? 1}
         onPageChange={setPage}
-        onRowClick={(u) => setDetailUserId(u.id)}
         emptyTitle={debouncedSearch ? 'No users match your search' : 'No user accounts found'}
       />
     </div>
@@ -1038,11 +1007,6 @@ export function UsersPage({
     <div className="space-y-5">
       <PageHeader
         title="User Management"
-        description={
-          isSuperAdminPanel
-            ? 'Create platform Super Admins, Organization Admins, and standard Users.'
-            : 'Create and manage monitoring users and their access within your assigned organizations.'
-        }
         breadcrumbs={[
           {
             label: 'Dashboard',
@@ -1097,30 +1061,30 @@ export function UsersPage({
           <form
             onSubmit={createForm.handleSubmit(onCreateSubmit)}
             autoComplete="off"
-            className="space-y-3.5"
+            className="space-y-4"
           >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
                 <Label>Full Name</Label>
                 <Input placeholder="e.g. Mall Operator" {...createForm.register('name')} />
                 {createForm.formState.errors.name && (
-                  <p className="text-xs text-red-600">
+                  <p className="!mt-1 text-xs text-red-600">
                     {createForm.formState.errors.name.message}
                   </p>
                 )}
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>Username</Label>
                 <Input placeholder="e.g. operator1" {...createForm.register('username')} />
                 {createForm.formState.errors.username && (
-                  <p className="text-xs text-red-600">
+                  <p className="!mt-1 text-xs text-red-600">
                     {createForm.formState.errors.username.message}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>Password</Label>
               <div className="relative">
                 <Input
@@ -1132,7 +1096,7 @@ export function UsersPage({
                 <button
                   type="button"
                   onClick={() => setShowCreatePassword((p) => !p)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   aria-label={showCreatePassword ? 'Hide password' : 'Show password'}
                 >
                   {showCreatePassword ? (
@@ -1143,13 +1107,13 @@ export function UsersPage({
                 </button>
               </div>
               {createForm.formState.errors.password && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {createForm.formState.errors.password.message}
                 </p>
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>Organization</Label>
               <Select
                 options={[
@@ -1164,194 +1128,37 @@ export function UsersPage({
                 })}
               />
               {createForm.formState.errors.orgId && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {createForm.formState.errors.orgId.message}
                 </p>
               )}
-              <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-[6px] px-2.5 py-1">
-                Organization cannot be changed after the user is created.
-              </p>
             </div>
 
-            {/* Site & Device Access Scope */}
-            <div className="space-y-2.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-              <p className="text-xs font-semibold text-slate-700">Site &amp; Device Access</p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <label
-                  className={`flex items-start gap-2 rounded-[8px] border p-2.5 cursor-pointer transition ${
-                    createAccessType === 'ALL'
-                      ? 'border-[#123B32] bg-emerald-50/70'
-                      : 'border-[#E2E8F0] bg-white hover:bg-slate-50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="create-user-access-type"
-                    checked={createAccessType === 'ALL'}
-                    onChange={() => setCreateAccessType('ALL')}
-                    className="mt-0.5 accent-[#123B32]"
-                  />
-                  <div>
-                    <p className="text-xs font-semibold text-slate-900">All sites &amp; devices</p>
-                    <p className="text-[11px] text-slate-500">
-                      View all active sites and devices in this organization.
-                    </p>
-                  </div>
-                </label>
-
-                <label
-                  className={`flex items-start gap-2 rounded-[8px] border p-2.5 cursor-pointer transition ${
-                    createAccessType === 'SELECTED'
-                      ? 'border-[#123B32] bg-emerald-50/70'
-                      : 'border-[#E2E8F0] bg-white hover:bg-slate-50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="create-user-access-type"
-                    checked={createAccessType === 'SELECTED'}
-                    onChange={() => setCreateAccessType('SELECTED')}
-                    className="mt-0.5 accent-[#123B32]"
-                  />
-                  <div>
-                    <p className="text-xs font-semibold text-slate-900">
-                      Specific sites &amp; devices
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Choose specific sites or individual cameras/devices.
-                    </p>
-                  </div>
-                </label>
-              </div>
-
-              {createAccessType === 'SELECTED' && (
-                <div className="space-y-2.5 pt-1">
-                  {!watchedCreateOrgId ? (
-                    <p className="text-xs text-slate-400">
-                      Select an organization above to choose sites and devices.
-                    </p>
-                  ) : createOrgQuery.isLoading ? (
-                    <LoadingSkeleton rows={2} />
-                  ) : (
-                    <>
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-[11px] font-semibold text-slate-600">
-                            Sites / Locations
-                          </Label>
-                          <span className="text-[11px] text-slate-500">
-                            {createPlaceIds.length} selected
-                          </span>
-                        </div>
-                        {createActivePlaces.length === 0 ? (
-                          <p className="rounded-[8px] border border-dashed border-[#E2E8F0] bg-white px-3 py-2 text-xs text-slate-400">
-                            No active sites in this organization.
-                          </p>
-                        ) : (
-                          <div className="max-h-32 space-y-1.5 overflow-y-auto rounded-[8px] border border-[#E2E8F0] bg-white p-2">
-                            {createActivePlaces.map((place) => {
-                              const checked = createPlaceIds.includes(place.id);
-                              return (
-                                <label
-                                  key={place.id}
-                                  className="flex items-center justify-between gap-2 text-xs cursor-pointer text-slate-800"
-                                >
-                                  <span className="flex items-center gap-2">
-                                    <input
-                                      type="checkbox"
-                                      checked={checked}
-                                      onChange={() =>
-                                        setCreatePlaceIds((prev) =>
-                                          prev.includes(place.id)
-                                            ? prev.filter((id) => id !== place.id)
-                                            : [...prev, place.id]
-                                        )
-                                      }
-                                      className="rounded border-slate-300"
-                                    />
-                                    <span className="font-medium">{place.name}</span>
-                                  </span>
-                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                                    {place.type}
-                                  </span>
-                                </label>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      {createAssignedDevices.length > 0 && (
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-[11px] font-semibold text-slate-600">
-                              Specific Devices (optional)
-                            </Label>
-                            <span className="text-[11px] text-slate-500">
-                              {createDeviceIds.length} selected
-                            </span>
-                          </div>
-                          <div className="max-h-32 space-y-1.5 overflow-y-auto rounded-[8px] border border-[#E2E8F0] bg-white p-2">
-                            {createActivePlaces.map((place) => {
-                              const placeDevices = createAssignedDevices.filter(
-                                (d) => d.siteId === place.id
-                              );
-                              if (placeDevices.length === 0) return null;
-                              const placeSelected = createPlaceIds.includes(place.id);
-                              return (
-                                <div key={place.id} className="space-y-1">
-                                  <p className="text-[11px] font-semibold text-slate-600">
-                                    {place.name}
-                                    {placeSelected && (
-                                      <span className="ml-1 font-normal text-[#123B32]">
-                                        (All via site)
-                                      </span>
-                                    )}
-                                  </p>
-                                  <div className="space-y-1 pl-3">
-                                    {placeDevices.map((dev) => (
-                                      <label
-                                        key={dev.id}
-                                        className={`flex items-center justify-between gap-2 text-xs ${
-                                          placeSelected
-                                            ? 'cursor-not-allowed text-slate-400'
-                                            : 'cursor-pointer text-slate-800'
-                                        }`}
-                                      >
-                                        <span className="flex items-center gap-2">
-                                          <input
-                                            type="checkbox"
-                                            checked={
-                                              placeSelected || createDeviceIds.includes(dev.id)
-                                            }
-                                            disabled={placeSelected}
-                                            onChange={() =>
-                                              setCreateDeviceIds((prev) =>
-                                                prev.includes(dev.id)
-                                                  ? prev.filter((id) => id !== dev.id)
-                                                  : [...prev, dev.id]
-                                              )
-                                            }
-                                            className="rounded border-slate-300"
-                                          />
-                                          <span>{dev.name}</span>
-                                        </span>
-                                        <span className="font-mono text-[10px] text-slate-400">
-                                          {dev.referenceId}
-                                        </span>
-                                      </label>
-                                    ))}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
+            <div className="space-y-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <p className="text-xs font-semibold text-slate-700">Location &amp; Device Access</p>
+              <UserAccessFields
+                accessType={createAccessType}
+                onAccessTypeChange={setCreateAccessType}
+                selectedPlaceIds={createPlaceIds}
+                onTogglePlace={(placeId) =>
+                  setCreatePlaceIds((prev) =>
+                    prev.includes(placeId) ? prev.filter((id) => id !== placeId) : [...prev, placeId]
+                  )
+                }
+                selectedDeviceIds={createDeviceIds}
+                onToggleDevice={(deviceId) =>
+                  setCreateDeviceIds((prev) =>
+                    prev.includes(deviceId)
+                      ? prev.filter((id) => id !== deviceId)
+                      : [...prev, deviceId]
+                  )
+                }
+                places={createPlacesQuery.data ?? []}
+                assignedDevices={createDevicesQuery.data ?? []}
+                isLoading={createPlacesQuery.isLoading || createDevicesQuery.isLoading}
+                hasOrganization={Boolean(watchedCreateOrgId)}
+                radioGroupName="create-user-access-type"
+              />
             </div>
 
             {renderNotificationsSection(createNotif, setCreateNotif, 'user-create')}
@@ -1360,13 +1167,8 @@ export function UsersPage({
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={createUser.isPending || updateUserAccess.isPending}
-              >
-                {createUser.isPending || updateUserAccess.isPending
-                  ? 'Creating...'
-                  : 'Create User'}
+              <Button type="submit" disabled={createUser.isPending}>
+                {createUser.isPending ? 'Creating...' : 'Create User'}
               </Button>
             </DialogFooter>
           </form>
@@ -1401,89 +1203,67 @@ export function UsersPage({
             <form
               onSubmit={editForm.handleSubmit(onEditSubmit)}
               autoComplete="off"
-              className="space-y-3.5"
+              className="space-y-4"
             >
-              <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-slate-600">
+              <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-slate-700">
                 <span className="font-medium text-slate-800">Organization:</span>{' '}
                 {editingUserQuery.data.org?.name ??
                   editingUserQuery.data.organizationName ??
-                  '—'}{' '}
-                <span className="text-slate-400">
-                  (Access is configured separately via Manage Access)
-                </span>
+                  '—'}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
                   <Label>Full Name</Label>
                   <Input {...editForm.register('name')} />
                   {editForm.formState.errors.name && (
-                    <p className="text-xs text-red-600">
+                    <p className="!mt-1 text-xs text-red-600">
                       {editForm.formState.errors.name.message}
                     </p>
                   )}
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label>Username</Label>
                   <Input {...editForm.register('username')} />
                   {editForm.formState.errors.username && (
-                    <p className="text-xs text-red-600">
+                    <p className="!mt-1 text-xs text-red-600">
                       {editForm.formState.errors.username.message}
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label>New Password (optional)</Label>
-                <div className="relative">
-                  <Input
-                    type={showEditPassword ? 'text' : 'password'}
-                    disabled={currentUser?.id === editingUserQuery.data.id}
-                    placeholder={
-                      currentUser?.id === editingUserQuery.data.id
-                        ? 'Use Change password from user menu'
-                        : 'Leave blank to keep current password'
-                    }
-                    className="pr-10"
-                    {...editForm.register('newPassword')}
-                  />
-                  <button
-                    type="button"
-                    disabled={currentUser?.id === editingUserQuery.data.id}
-                    onClick={() => setShowEditPassword((p) => !p)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-40"
-                    aria-label={showEditPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showEditPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-                {editForm.formState.errors.newPassword && (
-                  <p className="text-xs text-red-600">
-                    {editForm.formState.errors.newPassword.message}
-                  </p>
-                )}
-              </div>
-
               {renderNotificationsSection(editNotif, setEditNotif, 'user-edit')}
 
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setEditingUserId('')}>
-                  Cancel
-                </Button>
+              <DialogFooter className="sm:justify-between">
                 <Button
-                  type="submit"
-                  disabled={updateUser.isPending || resetUserPassword.isPending}
+                  type="button"
+                  variant="outline"
+                  disabled={currentUser?.id === editingUserQuery.data.id}
+                  title={
+                    currentUser?.id === editingUserQuery.data.id
+                      ? 'Use Change password from your profile menu'
+                      : 'Reset password'
+                  }
+                  onClick={() => {
+                    const target = editingUserQuery.data;
+                    if (!target) return;
+                    setEditingUserId('');
+                    openResetPasswordModal(target);
+                  }}
                 >
-                  {updateUser.isPending || resetUserPassword.isPending
-                    ? 'Saving...'
-                    : 'Save Changes'}
+                  <KeyRound className="h-4 w-4" />
+                  Reset Password
                 </Button>
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+                  <Button type="button" variant="outline" onClick={() => setEditingUserId('')}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={updateUser.isPending}>
+                    {updateUser.isPending ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
               </DialogFooter>
             </form>
           )}
@@ -1497,7 +1277,6 @@ export function UsersPage({
           if (!open) {
             setAccessUser(null);
             setAccessError('');
-            setAccessFromCreate(false);
           }
         }}
       >
@@ -1508,207 +1287,51 @@ export function UsersPage({
             </DialogTitle>
           </DialogHeader>
 
-          {accessFromCreate && (
-            <div className="rounded-[8px] border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-[#123B32]">
-              This new user starts with <strong>Selected</strong> access and initially sees nothing.
-              Choose &quot;All locations and devices&quot; or select specific locations and devices
-              below.
-            </div>
-          )}
-
-          {accessError && (
-            <div className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-              {accessError}
-            </div>
-          )}
-
-          {userAccessQuery.isLoading || accessOrgQuery.isLoading ? (
-            <LoadingSkeleton rows={5} />
-          ) : userAccessQuery.isError ? (
-            <ErrorState
-              message={getUserErrorMessage(
-                userAccessQuery.error,
-                'Unable to load user access configuration.'
-              )}
-              onRetry={() => void userAccessQuery.refetch()}
-            />
-          ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <label
-                  className={`flex items-start gap-2.5 rounded-[10px] border p-3 cursor-pointer transition ${
-                    accessTypeDraft === 'ALL'
-                      ? 'border-[#123B32] bg-emerald-50/50'
-                      : 'border-[#E2E8F0] bg-white hover:bg-slate-50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="user-access-type"
-                    checked={accessTypeDraft === 'ALL'}
-                    onChange={() => {
-                      setAccessError('');
-                      setAccessTypeOverride('ALL');
-                    }}
-                    className="mt-0.5 accent-[#123B32]"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      All locations and devices
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      User can view every active location and assigned device in their organization.
-                    </p>
+          <div className="space-y-4">
+            <div
+              className="collapse-panel"
+              data-open={Boolean(accessError)}
+              aria-hidden={!accessError}
+              inert={!accessError ? true : undefined}
+            >
+              <div className="collapse-panel-inner">
+                {accessError && (
+                  <div className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 animate-card-enter">
+                    {accessError}
                   </div>
-                </label>
-
-                <label
-                  className={`flex items-start gap-2.5 rounded-[10px] border p-3 cursor-pointer transition ${
-                    accessTypeDraft === 'SELECTED'
-                      ? 'border-[#123B32] bg-emerald-50/50'
-                      : 'border-[#E2E8F0] bg-white hover:bg-slate-50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="user-access-type"
-                    checked={accessTypeDraft === 'SELECTED'}
-                    onChange={() => {
-                      setAccessError('');
-                      setAccessTypeOverride('SELECTED');
-                    }}
-                    className="mt-0.5 accent-[#123B32]"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">Selected only</p>
-                    <p className="text-xs text-slate-500">
-                      Grant access to specific locations (all their devices) or individual devices.
-                    </p>
-                  </div>
-                </label>
+                )}
               </div>
-
-              {accessTypeDraft === 'SELECTED' && (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Locations (Active)
-                      </Label>
-                      <span className="text-xs text-slate-500">
-                        {selectedPlaceIds.length} selected
-                      </span>
-                    </div>
-                    {activeOrgPlaces.length === 0 ? (
-                      <p className="rounded-[8px] border border-dashed border-[#E2E8F0] px-3 py-3 text-xs text-slate-400">
-                        No active locations available in this organization.
-                      </p>
-                    ) : (
-                      <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-2.5">
-                        {activeOrgPlaces.map((place) => {
-                          const checked = selectedPlaceIds.includes(place.id);
-                          return (
-                            <label
-                              key={place.id}
-                              className="flex items-center justify-between gap-2 text-xs cursor-pointer text-slate-800"
-                            >
-                              <span className="flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => togglePlaceSelection(place.id)}
-                                  className="rounded border-slate-300"
-                                />
-                                <span className="font-medium">{place.name}</span>
-                              </span>
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                                {place.type}
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        Devices (Grouped by Location)
-                      </Label>
-                      <span className="text-xs text-slate-500">
-                        {selectedDeviceIds.length} selected
-                      </span>
-                    </div>
-                    {assignedOrgDevices.length === 0 ? (
-                      <p className="rounded-[8px] border border-dashed border-[#E2E8F0] px-3 py-3 text-xs text-slate-400">
-                        No assigned devices available in this organization.
-                      </p>
-                    ) : (
-                      <div className="max-h-48 space-y-2.5 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-2.5">
-                        {activeOrgPlaces.map((place) => {
-                          const placeDevices = assignedOrgDevices.filter(
-                            (d) => d.siteId === place.id
-                          );
-                          if (placeDevices.length === 0) return null;
-                          const placeSelected = selectedPlaceIds.includes(place.id);
-                          return (
-                            <div key={place.id} className="space-y-1">
-                              <p className="text-[11px] font-semibold text-slate-600">
-                                {place.name}
-                                {placeSelected && (
-                                  <span className="ml-1.5 font-normal text-[#123B32]">
-                                    (All devices granted via location)
-                                  </span>
-                                )}
-                              </p>
-                              <div className="space-y-1 pl-3">
-                                {placeDevices.map((dev) => {
-                                  const checked =
-                                    placeSelected || selectedDeviceIds.includes(dev.id);
-                                  return (
-                                    <label
-                                      key={dev.id}
-                                      className={`flex items-center justify-between gap-2 text-xs ${
-                                        placeSelected
-                                          ? 'cursor-not-allowed text-slate-500'
-                                          : 'cursor-pointer text-slate-800'
-                                      }`}
-                                    >
-                                      <span className="flex items-center gap-2">
-                                        <input
-                                          type="checkbox"
-                                          checked={checked}
-                                          disabled={placeSelected}
-                                          onChange={() => toggleDeviceSelection(dev.id)}
-                                          className="rounded border-slate-300"
-                                        />
-                                        <span>{dev.name}</span>
-                                      </span>
-                                      <span className="font-mono text-[10px] text-slate-400">
-                                        {dev.referenceId}
-                                      </span>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {selectedPlaceIds.length === 0 && selectedDeviceIds.length === 0 && (
-                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-2.5 py-1.5">
-                      Warning: Saving Selected access with no locations or devices checked means{' '}
-                      <strong>this user will see nothing.</strong>
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
-          )}
+
+            {userAccessQuery.isLoading ||
+            accessPlacesQuery.isLoading ||
+            accessDevicesQuery.isLoading ? (
+              <LoadingSkeleton rows={5} />
+            ) : userAccessQuery.isError ? (
+              <ErrorState
+                message={getUserErrorMessage(
+                  userAccessQuery.error,
+                  'Unable to load user access configuration.'
+                )}
+                onRetry={() => void userAccessQuery.refetch()}
+              />
+            ) : (
+              <UserAccessFields
+                accessType={accessTypeDraft}
+                onAccessTypeChange={(next) => {
+                  setAccessError('');
+                  setAccessTypeOverride(next);
+                }}
+                selectedPlaceIds={selectedPlaceIds}
+                onTogglePlace={togglePlaceSelection}
+                selectedDeviceIds={selectedDeviceIds}
+                onToggleDevice={toggleDeviceSelection}
+                places={activeOrgPlaces}
+                assignedDevices={assignedOrgDevices}
+                radioGroupName="user-access-type"
+              />
+            )}
+          </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setAccessUser(null)}>
@@ -1722,102 +1345,6 @@ export function UsersPage({
               {updateUserAccess.isPending ? 'Saving...' : 'Save Access'}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* User Details Modal */}
-      <Dialog
-        open={Boolean(detailUserId)}
-        onOpenChange={(open) => !open && setDetailUserId('')}
-      >
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>User Details</DialogTitle>
-          </DialogHeader>
-          {detailUserQuery.isLoading ? (
-            <LoadingSkeleton rows={4} />
-          ) : detailUserQuery.isError || !detailUserQuery.data ? (
-            <ErrorState
-              message={getUserErrorMessage(
-                detailUserQuery.error,
-                'Unable to load user details.'
-              )}
-              onRetry={() => void detailUserQuery.refetch()}
-            />
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-start justify-between gap-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-                <div>
-                  <p className="text-base font-semibold text-slate-900">
-                    {detailUserQuery.data.name ?? detailUserQuery.data.fullName}
-                  </p>
-                  <p className="text-xs text-slate-500">@{detailUserQuery.data.username}</p>
-                </div>
-                <StatusBadge status={detailUserQuery.data.status} />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5">
-                  <p className="text-slate-500">Role</p>
-                  <p className="mt-0.5 font-medium text-slate-900">{detailUserQuery.data.role}</p>
-                </div>
-                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5">
-                  <p className="text-slate-500">Access Type</p>
-                  <p className="mt-0.5 font-medium text-slate-900">
-                    {detailUserQuery.data.accessType ?? 'SELECTED'}
-                  </p>
-                </div>
-                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5 col-span-2">
-                  <p className="text-slate-500">Organization</p>
-                  <div className="mt-0.5 flex items-center justify-between gap-2">
-                    <span className="font-medium text-slate-900">
-                      {detailUserQuery.data.org?.name ??
-                        detailUserQuery.data.organizationName ??
-                        '—'}
-                    </span>
-                    {detailUserQuery.data.org && (
-                      <StatusBadge
-                        status={detailUserQuery.data.org.isActive ? 'Active' : 'Inactive'}
-                      />
-                    )}
-                  </div>
-                </div>
-                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5 col-span-2 space-y-1">
-                  <p className="text-slate-500">Notifications</p>
-                  <p className="text-slate-800">
-                    <span className="text-slate-500">Email Alerts:</span>{' '}
-                    {detailUserQuery.data.emailNotificationEnabled ? 'Enabled' : 'Disabled'} (
-                    {(detailUserQuery.data.emails ?? []).join(', ') || 'No emails'})
-                  </p>
-                  <p className="text-slate-800">
-                    <span className="text-slate-500">SMS Alerts:</span>{' '}
-                    {detailUserQuery.data.smsNotificationEnabled ? 'Enabled' : 'Disabled'} (
-                    {detailUserQuery.data.mobile || 'No mobile'})
-                  </p>
-                </div>
-                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5">
-                  <p className="text-slate-500">Last Login</p>
-                  <p className="mt-0.5 font-medium text-slate-900">
-                    {detailUserQuery.data.lastLoginAt
-                      ? formatDateTime(detailUserQuery.data.lastLoginAt)
-                      : 'Never'}
-                  </p>
-                </div>
-                <div className="rounded-[8px] border border-[#E2E8F0] p-2.5">
-                  <p className="text-slate-500">Created At</p>
-                  <p className="mt-0.5 font-medium text-slate-900">
-                    {formatDateTime(detailUserQuery.data.createdAt)}
-                  </p>
-                </div>
-              </div>
-
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setDetailUserId('')}>
-                  Close
-                </Button>
-              </DialogFooter>
-            </div>
-          )}
         </DialogContent>
       </Dialog>
 
@@ -1838,16 +1365,13 @@ export function UsersPage({
           <form
             onSubmit={resetPasswordForm.handleSubmit(onResetPasswordSubmit)}
             autoComplete="off"
-            className="space-y-3.5"
+            className="space-y-4"
           >
-            <p className="text-xs text-slate-600">
-              Set a new password for{' '}
-              <span className="font-semibold text-slate-900">
-                {resetPasswordUser?.name ?? resetPasswordUser?.fullName}
-              </span>{' '}
-              (@{resetPasswordUser?.username}).
+            <p className="text-sm font-medium text-slate-900">
+              {resetPasswordUser?.name ?? resetPasswordUser?.fullName}{' '}
+              <span className="font-normal text-slate-500">@{resetPasswordUser?.username}</span>
             </p>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>New Password</Label>
               <div className="relative">
                 <Input
@@ -1859,7 +1383,7 @@ export function UsersPage({
                 <button
                   type="button"
                   onClick={() => setShowResetPassword((p) => !p)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   aria-label={showResetPassword ? 'Hide password' : 'Show password'}
                 >
                   {showResetPassword ? (
@@ -1870,13 +1394,13 @@ export function UsersPage({
                 </button>
               </div>
               {resetPasswordForm.formState.errors.newPassword && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {resetPasswordForm.formState.errors.newPassword.message}
                 </p>
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>Confirm Password</Label>
               <div className="relative">
                 <Input
@@ -1888,7 +1412,7 @@ export function UsersPage({
                 <button
                   type="button"
                   onClick={() => setShowConfirmResetPassword((p) => !p)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   aria-label={showConfirmResetPassword ? 'Hide password' : 'Show password'}
                 >
                   {showConfirmResetPassword ? (
@@ -1899,7 +1423,7 @@ export function UsersPage({
                 </button>
               </div>
               {resetPasswordForm.formState.errors.confirmPassword && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {resetPasswordForm.formState.errors.confirmPassword.message}
                 </p>
               )}

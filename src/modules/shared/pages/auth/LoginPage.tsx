@@ -8,9 +8,9 @@ import { z } from 'zod';
 import { ROUTES } from '@/config/routes';
 import { authService } from '@/modules/shared/services/authService';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
-import { useAppDispatch } from '@/redux/hooks';
-import { setSession } from '@/redux/slices/authSlice';
-import logo from "../../../../assets/icons/aiescalator_logo.svg"
+import { useAppDispatch, useAppSelector } from '@/redux/hooks';
+import { setAuthError, setSession } from '@/redux/slices/authSlice';
+import logo from '../../../../assets/icons/aiescalator_logo.svg';
 
 const supportsTextSecurity =
   typeof CSS !== 'undefined' &&
@@ -18,8 +18,8 @@ const supportsTextSecurity =
   CSS.supports('-webkit-text-security', 'disc');
 
 const loginSchema = z.object({
-  username: z.string().min(2, 'Enter a valid username'),
-  password: z.string().min(4, 'Password must be at least 4 characters'),
+  username: z.string().trim().min(1, 'Username is required'),
+  password: z.string().min(1, 'Password is required'),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -27,7 +27,10 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export function LoginPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const persistedAuthError = useAppSelector((s) => s.auth.authError);
+
   const [submitting, setSubmitting] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [usernameUnlocked, setUsernameUnlocked] = useState(false);
   const [passwordUnlocked, setPasswordUnlocked] = useState(false);
@@ -35,7 +38,6 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -52,9 +54,9 @@ export function LoginPage() {
     const role = session.user.role;
     const target =
       role === 'Super Admin'
-        ? ROUTES.SUPER_ADMIN.DASHBOARD
+        ? ROUTES.SUPER_ADMIN.ORGANIZATIONS
         : role === 'Admin'
-          ? ROUTES.ADMIN.DASHBOARD
+          ? ROUTES.ADMIN.USERS
           : ROUTES.USER.DASHBOARD;
 
     navigate(target, { replace: true });
@@ -62,29 +64,19 @@ export function LoginPage() {
 
   const performLogin = async (values: LoginFormValues) => {
     setSubmitting(true);
+    setServerError(null);
+    dispatch(setAuthError(null));
     try {
       const session = await authService.login(values);
       completeLogin(session);
     } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Unable to sign in.'));
+      setServerError(getReadableErrorMessage(err, 'Unable to sign in.'));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const quickDemoLogin = async (username: string) => {
-    setValue('username', username);
-    setValue('password', 'password123');
-    setSubmitting(true);
-    try {
-      const session = await authService.demoLogin(username);
-      completeLogin(session);
-    } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Unable to sign in.'));
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const displayError = serverError || persistedAuthError;
 
   const inputClass =
     'h-12 w-full rounded-xl border border-emerald-200/80 bg-white pl-11 pr-11 text-sm text-[#0E2F28] placeholder:text-slate-400 shadow-xs outline-none transition focus:border-[#16A36A] focus:ring-2 focus:ring-[#16A36A]/20';
@@ -107,17 +99,11 @@ export function LoginPage() {
         {/* Left: Brand & Editorial Headline */}
         <div className="flex flex-1 flex-col justify-between lg:py-3">
           <div className="flex items-center gap-3">
-            {/* <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#16A36A] text-white shadow-lg shadow-emerald-950/40">
-              <ShieldCheck className="h-5 w-5" />
-            </div> */}
             <div>
-              <img className='w-12' src={logo} alt="" />
+              <img className="w-12" src={logo} alt="" />
             </div>
             <div>
               <span className="text-xl font-bold tracking-tight text-white">AI Escalator</span>
-              {/* <p className="text-[11px] font-medium uppercase tracking-widest text-emerald-300/80">
-                VisionGuard Platform
-              </p> */}
             </div>
           </div>
 
@@ -160,14 +146,11 @@ export function LoginPage() {
               <h2 className="text-2xl font-bold tracking-tight text-[#0E2F28]">
                 Log in to your account
               </h2>
-              <p className="mt-1.5 text-xs text-slate-500">
-                Enter your credentials to access your role workspace
-              </p>
             </div>
 
-            <form onSubmit={handleSubmit(performLogin)} autoComplete="off" className="mt-8 space-y-5">
+            <form onSubmit={handleSubmit(performLogin)} autoComplete="off" className="mt-6 space-y-4">
               {/* Username */}
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <label htmlFor="login-user-field" className="text-xs font-semibold text-[#123B32]">
                   Username
                 </label>
@@ -186,12 +169,12 @@ export function LoginPage() {
                   />
                 </div>
                 {errors.username && (
-                  <p className="text-xs text-red-600">{errors.username.message}</p>
+                  <p className="!mt-1 text-xs text-red-600">{errors.username.message}</p>
                 )}
               </div>
 
               {/* Password */}
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <label htmlFor="login-secret-field" className="text-xs font-semibold text-[#123B32]">
                   Password
                 </label>
@@ -223,41 +206,27 @@ export function LoginPage() {
                   </button>
                 </div>
                 {errors.password && (
-                  <p className="text-xs text-red-600">{errors.password.message}</p>
+                  <p className="!mt-1 text-xs text-red-600">{errors.password.message}</p>
                 )}
               </div>
+
+              {displayError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 animate-dropdown-in"
+                >
+                  {displayError}
+                </div>
+              )}
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="!mt-7 h-12 w-full rounded-xl bg-gradient-to-r from-[#123B32] to-[#16A36A] text-sm font-semibold text-white shadow-md shadow-emerald-900/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                className="!mt-6 h-12 w-full rounded-xl bg-gradient-to-r from-[#123B32] to-[#16A36A] text-sm font-semibold text-white shadow-md shadow-emerald-900/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
               >
                 {submitting ? 'Logging in...' : 'Log in'}
               </button>
             </form>
-
-            {/* <div className="mt-7 border-t border-emerald-200/70 pt-5">
-              <p className="mb-2.5 text-center text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                Quick Demo Login (Mock Data)
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: 'Super Admin', user: 'admin' },
-                  { label: 'Admin', user: 'sophia.alvarez' },
-                  { label: 'User', user: 'customer' },
-                ].map((d) => (
-                  <button
-                    key={d.user}
-                    type="button"
-                    onClick={() => void quickDemoLogin(d.user)}
-                    disabled={submitting}
-                    className="h-9 rounded-lg border border-emerald-200 bg-white text-xs font-semibold text-[#123B32] shadow-2xs transition hover:border-[#16A36A] hover:bg-emerald-50 disabled:opacity-60 cursor-pointer"
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-            </div> */}
           </div>
         </div>
       </div>

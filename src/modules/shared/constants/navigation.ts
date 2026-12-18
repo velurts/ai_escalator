@@ -6,6 +6,8 @@ import {
   Camera,
   FileText,
   LayoutDashboard,
+  MapPin,
+  RotateCcw,
   Settings,
   ShieldAlert,
   User as UserIcon,
@@ -35,12 +37,26 @@ export const SUPER_ADMIN_NAV_ITEMS: NavGroupItem[] = [
     icon: Building2,
     to: ROUTES.SUPER_ADMIN.ORGANIZATIONS,
   },
+  { id: 'places', label: 'Locations', icon: MapPin, to: ROUTES.SUPER_ADMIN.PLACES },
   { id: 'users', label: 'User Management', icon: Users, to: ROUTES.SUPER_ADMIN.USERS },
   { id: 'cameras', label: 'Device Management', icon: Camera, to: ROUTES.SUPER_ADMIN.CAMERAS },
+  {
+    id: 'returned-devices',
+    label: 'Returned Devices',
+    icon: RotateCcw,
+    to: ROUTES.SUPER_ADMIN.RETURNED_DEVICES,
+  },
 ];
 
 export const ADMIN_NAV_ITEMS: NavGroupItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, to: ROUTES.ADMIN.DASHBOARD },
+  {
+    id: 'organizations',
+    label: 'Organizations',
+    icon: Building2,
+    to: ROUTES.ADMIN.ORGANIZATIONS,
+  },
+  { id: 'places', label: 'Locations', icon: MapPin, to: ROUTES.ADMIN.PLACES },
   { id: 'users', label: 'User Management', icon: Users, to: ROUTES.ADMIN.USERS },
   { id: 'monitoring', label: 'Camera Monitoring', icon: Video, to: ROUTES.ADMIN.MONITORING },
   { id: 'camera-events', label: 'Camera Events', icon: Activity, to: ROUTES.ADMIN.CAMERA_EVENTS },

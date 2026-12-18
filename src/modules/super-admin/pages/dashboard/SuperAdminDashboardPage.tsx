@@ -1,178 +1,172 @@
-import { Activity, ArrowUpDown, Building2, Camera, ShieldCheck, Users, Wifi, WifiOff } from 'lucide-react';
+import {
+  Building2,
+  Camera,
+  CheckCircle2,
+  MapPin,
+  Package,
+  RotateCcw,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
+import { ComingSoon } from '@/modules/shared/components/common/ComingSoon';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
-import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { ROUTES } from '@/config/routes';
-import { useCameras } from '@/modules/shared/queries/cameraQueries';
-import { useAdminDashboard } from '@/modules/shared/queries/dashboardQueries';
-import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
+import { useDevices } from '@/modules/shared/queries/deviceQueries';
+import { usePlaces } from '@/modules/shared/queries/placeQueries';
 import { useUsers } from '@/modules/shared/queries/userQueries';
-import type { CameraStatus } from '@/modules/shared/types';
+import { useAdmins } from '@/modules/super-admin/queries/adminQueries';
+import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
-import { formatRelativeTime } from '@/modules/shared/utils/formatters';
 
 export function SuperAdminDashboardPage() {
   const navigate = useNavigate();
-  const { data, isLoading, isError, error, refetch } = useAdminDashboard();
-  const { data: orgsData } = useOrganizations({ pageSize: 100 });
-  const { data: usersData } = useUsers({ pageSize: 100 });
-  const { data: camerasData } = useCameras({ pageSize: 100 });
+
+  const orgsQuery = useOrganizations({ page: 1, pageSize: 1, status: 'all' });
+  const placesQuery = usePlaces({ page: 1, limit: 1, status: 'all' });
+  const adminsQuery = useAdmins({ page: 1, limit: 1, status: 'all' });
+  const usersQuery = useUsers({ page: 1, limit: 1, status: 'all' });
+  const devicesQuery = useDevices({ page: 1, limit: 1, status: 'all' });
+  const assignedDevicesQuery = useDevices({ page: 1, limit: 1, status: 'ASSIGNED' });
+  const inStockDevicesQuery = useDevices({ page: 1, limit: 1, status: 'IN_STOCK' });
+  const returnedDevicesQuery = useDevices({ page: 1, limit: 1, status: 'RETURNED' });
+
+  const isLoading =
+    orgsQuery.isLoading ||
+    placesQuery.isLoading ||
+    adminsQuery.isLoading ||
+    usersQuery.isLoading ||
+    devicesQuery.isLoading ||
+    assignedDevicesQuery.isLoading ||
+    inStockDevicesQuery.isLoading ||
+    returnedDevicesQuery.isLoading;
+
+  const firstError =
+    orgsQuery.error ??
+    placesQuery.error ??
+    adminsQuery.error ??
+    usersQuery.error ??
+    devicesQuery.error ??
+    assignedDevicesQuery.error ??
+    inStockDevicesQuery.error ??
+    returnedDevicesQuery.error;
+
+  const isError =
+    orgsQuery.isError ||
+    placesQuery.isError ||
+    adminsQuery.isError ||
+    usersQuery.isError ||
+    devicesQuery.isError ||
+    assignedDevicesQuery.isError ||
+    inStockDevicesQuery.isError ||
+    returnedDevicesQuery.isError;
 
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Super Admin Dashboard" description="Platform-wide organizations, admins, users, and cameras" />
+        <PageHeader title="Super Admin Dashboard" />
         <LoadingSkeleton rows={6} />
       </div>
     );
   }
 
-  if (isError || !data) {
+  if (isError) {
     return (
       <ErrorState
-        message={getReadableErrorMessage(error, 'Unable to load Super Admin dashboard.')}
-        onRetry={() => void refetch()}
+        message={getReadableErrorMessage(firstError, 'Unable to load dashboard summary.')}
+        onRetry={() => {
+          void Promise.all([
+            orgsQuery.refetch(),
+            placesQuery.refetch(),
+            adminsQuery.refetch(),
+            usersQuery.refetch(),
+            devicesQuery.refetch(),
+            assignedDevicesQuery.refetch(),
+            inStockDevicesQuery.refetch(),
+            returnedDevicesQuery.refetch(),
+          ]);
+        }}
       />
     );
   }
 
-  const orgs = orgsData?.items ?? [];
-  const users = usersData?.items ?? [];
-  const cameras = camerasData?.items ?? [];
-
-  const totalAdmins = users.filter((u) => u.role === 'Admin').length;
-  const totalRegularUsers = users.filter((u) => u.role !== 'Super Admin' && u.role !== 'Admin').length;
-  const activeCameras = cameras.filter((c) => c.isActive && c.connectionStatus === 'Online').length;
-  const inactiveCameras = cameras.length - activeCameras;
-
-  const liftCameras = cameras.filter((c) => c.equipmentType === 'LIFT');
-  const liftOnline = liftCameras.filter((c) => c.connectionStatus === 'Online').length;
-  const liftOffline = liftCameras.length - liftOnline;
-
-  const escalatorCameras = cameras.filter((c) => c.equipmentType === 'ESCALATOR');
-  const escalatorOnline = escalatorCameras.filter((c) => c.connectionStatus === 'Online').length;
-  const escalatorOffline = escalatorCameras.length - escalatorOnline;
-
-  const statusColumns: ColumnDef<CameraStatus>[] = [
-    {
-      key: 'cameraName',
-      header: 'Camera',
-      render: (row) => (
-        <div>
-          <p className="font-medium text-slate-900">{row.cameraName}</p>
-          <p className="text-xs text-slate-500">{row.siteName}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'connectionStatus',
-      header: 'Connectivity',
-      render: (row) => <StatusBadge status={row.connectionStatus} />,
-    },
-    {
-      key: 'aiProcessingStatus',
-      header: 'AI Processing',
-      render: (row) => <StatusBadge status={row.aiProcessingStatus} />,
-    },
-    {
-      key: 'uptimePercent',
-      header: 'Uptime',
-      render: (row) => <span className="text-xs font-medium">{row.uptimePercent}%</span>,
-    },
-    {
-      key: 'lastHeartbeat',
-      header: 'Last Heartbeat',
-      render: (row) => <span className="text-xs text-slate-500">{formatRelativeTime(row.lastHeartbeat)}</span>,
-    },
-  ];
+  const totalOrgs = orgsQuery.data?.total ?? 0;
+  const totalPlaces = placesQuery.data?.total ?? 0;
+  const totalAdmins = adminsQuery.data?.total ?? 0;
+  const totalUsers = usersQuery.data?.total ?? 0;
+  const totalDevices = devicesQuery.data?.total ?? 0;
+  const assignedDevices = assignedDevicesQuery.data?.total ?? 0;
+  const inStockDevices = inStockDevicesQuery.data?.total ?? 0;
+  const returnedDevices = returnedDevicesQuery.data?.total ?? 0;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Super Admin Dashboard"
-        description="Global platform governance across all organizations, admins, users, and registered cameras."
-      />
+      <PageHeader title="Super Admin Dashboard" />
 
-      {/* 8 Balanced KPI Cards (2x4) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Organizations"
-          value={orgs.length}
-          subtitle={`${orgs.filter((o) => o.status === 'Active').length} active`}
+          value={totalOrgs}
           icon={<Building2 className="h-5 w-5" />}
           accentColor="primary"
           onClick={() => navigate(ROUTES.SUPER_ADMIN.ORGANIZATIONS)}
         />
         <StatCard
+          title="Total Locations"
+          value={totalPlaces}
+          icon={<MapPin className="h-5 w-5" />}
+          accentColor="accent"
+          onClick={() => navigate(ROUTES.SUPER_ADMIN.PLACES)}
+        />
+        <StatCard
           title="Total Admins"
           value={totalAdmins}
-          subtitle="Organization administrators"
           icon={<ShieldCheck className="h-5 w-5" />}
           accentColor="accent"
           onClick={() => navigate(ROUTES.SUPER_ADMIN.USERS)}
         />
         <StatCard
           title="Total Users"
-          value={totalRegularUsers}
-          subtitle="Site & monitoring users"
+          value={totalUsers}
           icon={<Users className="h-5 w-5" />}
           accentColor="primary"
           onClick={() => navigate(ROUTES.SUPER_ADMIN.USERS)}
         />
         <StatCard
-          title="Total Cameras"
-          value={cameras.length}
-          subtitle="Registered across organizations"
+          title="Total Devices"
+          value={totalDevices}
           icon={<Camera className="h-5 w-5" />}
           accentColor="primary"
           onClick={() => navigate(ROUTES.SUPER_ADMIN.CAMERAS)}
         />
         <StatCard
-          title="Active Cameras"
-          value={activeCameras}
-          icon={<Wifi className="h-5 w-5" />}
+          title="Assigned Devices"
+          value={assignedDevices}
+          icon={<CheckCircle2 className="h-5 w-5" />}
           accentColor="secondary"
           onClick={() => navigate(ROUTES.SUPER_ADMIN.CAMERAS)}
         />
         <StatCard
-          title="Inactive Cameras"
-          value={inactiveCameras}
-          icon={<WifiOff className="h-5 w-5" />}
-          accentColor="danger"
-          onClick={() => navigate(ROUTES.SUPER_ADMIN.CAMERAS)}
-        />
-        <StatCard
-          title="Total Lifts"
-          value={liftCameras.length}
-          subtitle={`${liftOnline} online • ${liftOffline} offline`}
-          icon={<ArrowUpDown className="h-5 w-5" />}
-          accentColor="accent"
-          onClick={() => navigate(ROUTES.SUPER_ADMIN.CAMERAS)}
-        />
-        <StatCard
-          title="Total Escalators"
-          value={escalatorCameras.length}
-          subtitle={`${escalatorOnline} online • ${escalatorOffline} offline`}
-          icon={<Activity className="h-5 w-5" />}
+          title="In-Stock Devices"
+          value={inStockDevices}
+          icon={<Package className="h-5 w-5" />}
           accentColor="warning"
           onClick={() => navigate(ROUTES.SUPER_ADMIN.CAMERAS)}
         />
-      </div>
-
-      {/* Camera-wise Status Overview */}
-      <div className="space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Camera Status Overview</h2>
-        <DataTable
-          data={data.cameraStatuses.slice(0, 8)}
-          columns={statusColumns}
-          keyExtractor={(r) => r.cameraId}
-          onRowClick={(r) => navigate(ROUTES.SUPER_ADMIN.CAMERA_DETAILS(r.cameraId))}
+        <StatCard
+          title="Returned Devices"
+          value={returnedDevices}
+          icon={<RotateCcw className="h-5 w-5" />}
+          accentColor="warning"
+          onClick={() => navigate(ROUTES.SUPER_ADMIN.RETURNED_DEVICES)}
         />
       </div>
+
+      {/* Awaits backend live monitoring and telemetry module */}
+      <ComingSoon title="Live Camera Health & Telemetry" />
     </div>
   );
 }
