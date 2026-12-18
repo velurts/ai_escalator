@@ -34,6 +34,7 @@ import type { Camera } from '@/modules/shared/types';
 import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
 import { formatDuration, formatRelativeTime } from '@/modules/shared/utils/formatters';
 import { CameraStatusPage } from './CameraStatusPage';
+import { DeviceManagementView } from '@/modules/super-admin/pages/devices/DeviceManagementView';
 
 const cameraSchema = z.object({
   name: z.string().min(2, 'Camera name is required'),
@@ -55,9 +56,39 @@ export type CameraPanelMode = 'super-admin' | 'admin' | 'user';
 export function CamerasPage({
   panelMode = 'admin',
   defaultOpenAdd = false,
+  embedded = false,
 }: {
   panelMode?: CameraPanelMode;
   defaultOpenAdd?: boolean;
+  embedded?: boolean;
+}) {
+  if (panelMode === 'super-admin' || panelMode === 'admin') {
+    return (
+      <DeviceManagementView
+        isSuperAdmin={panelMode === 'super-admin'}
+        defaultOpenAdd={defaultOpenAdd}
+        embedded={embedded}
+      />
+    );
+  }
+
+  return (
+    <UserCamerasView
+      panelMode={panelMode}
+      defaultOpenAdd={defaultOpenAdd}
+      embedded={embedded}
+    />
+  );
+}
+
+function UserCamerasView({
+  panelMode = 'user',
+  defaultOpenAdd = false,
+  embedded = false,
+}: {
+  panelMode?: CameraPanelMode;
+  defaultOpenAdd?: boolean;
+  embedded?: boolean;
 }) {
   const navigate = useNavigate();
   const user = useAppSelector((s) => s.auth.user);
@@ -476,28 +507,30 @@ export function CamerasPage({
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Camera Management"
-        description={
-          isSuperAdmin
-            ? 'Register CCTV cameras generally or assign them directly to organizations.'
-            : isAdmin
-            ? 'View cameras assigned to your organization and monitor their operational status.'
-            : 'View cameras assigned to your permitted sites.'
-        }
-        breadcrumbs={[
-          { label: 'Dashboard', to: getDashboardRoute() },
-          { label: 'Cameras' },
-        ]}
-        actions={
-          isSuperAdmin && activeTab === 'all' ? (
-            <Button onClick={openCreateModal}>
-              <Plus className="h-4 w-4" />
-              Register Camera
-            </Button>
-          ) : undefined
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          title="Camera Management"
+          description={
+            isSuperAdmin
+              ? 'Register CCTV cameras generally or assign them directly to organizations.'
+              : isAdmin
+              ? 'View cameras assigned to your organization and monitor their operational status.'
+              : 'View cameras assigned to your permitted sites.'
+          }
+          breadcrumbs={[
+            { label: 'Dashboard', to: getDashboardRoute() },
+            { label: 'Cameras' },
+          ]}
+          actions={
+            isSuperAdmin && activeTab === 'all' ? (
+              <Button onClick={openCreateModal}>
+                <Plus className="h-4 w-4" />
+                Register Camera
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
 
       {(isSuperAdmin || isAdmin) && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -538,7 +571,7 @@ export function CamerasPage({
         </div>
       )}
 
-      {isSuperAdmin || isAdmin ? (
+      {!embedded && (isSuperAdmin || isAdmin) ? (
         <Tabs
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as 'all' | 'status')}
@@ -567,7 +600,7 @@ export function CamerasPage({
               <DialogHeader>
                 <DialogTitle>{editingCam ? 'Edit Camera' : 'Register Camera'}</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+              <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-3.5">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label>Camera Name</Label>
@@ -608,8 +641,8 @@ export function CamerasPage({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Location Notes</Label>
-                    <Input {...register('location')} />
+                    <Label>Location</Label>
+                    <Input placeholder="Enter camera location" {...register('location')} />
                     {errors.location && <p className="text-xs text-red-600">{errors.location.message}</p>}
                   </div>
                   <div className="space-y-1.5">

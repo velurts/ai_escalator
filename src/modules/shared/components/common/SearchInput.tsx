@@ -22,6 +22,8 @@ export function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        autoComplete="off"
+        spellCheck={false}
         className="pl-9 pr-8"
       />
       {value && (

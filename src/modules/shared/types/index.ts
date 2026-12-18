@@ -49,6 +49,21 @@ export interface APIError {
   details?: Record<string, string[]>;
 }
 
+export interface OrganizationPlace {
+  id: string;
+  name: string;
+  type: EquipmentType;
+  address: string | null;
+  city: string | null;
+  status: string;
+  underMaintenance: boolean;
+  maintenanceSince: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  activeDevices: number;
+}
+
 export interface Organization {
   id: string;
   name: string;
@@ -58,7 +73,15 @@ export interface Organization {
   phone: string;
   address: string;
   status: EntityStatus;
+  isActive?: boolean;
+  placesCount?: number;
+  totalPlaces?: number;
+  totalUsers?: number;
+  totalAdmins?: number;
+  activeDevices?: number;
+  places?: OrganizationPlace[];
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface Site {
@@ -76,6 +99,70 @@ export interface Site {
   equipmentTypes: EquipmentType[];
   status: EntityStatus;
   createdAt: string;
+}
+
+export type DeviceStatus = 'IN_STOCK' | 'ASSIGNED' | 'RETURNED' | 'FAULTY' | 'RETIRED';
+
+export interface DeviceAssignmentSummary {
+  id: string;
+  assignedAt: string;
+  returnedAt?: string | null;
+  returnReason?: string | null;
+  org: {
+    id: string;
+    name: string;
+  };
+  place: {
+    id: string;
+    name: string;
+    type: EquipmentType;
+  };
+}
+
+export interface Device {
+  id: string;
+  serialNo: string;
+  name: string | null;
+  status: DeviceStatus;
+  hasMic: boolean;
+  lastSeenAt: string | null;
+  lastHealthAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  streamUrl?: string | null;
+  lastHealth?: Record<string, unknown> | null;
+  currentAssignment: DeviceAssignmentSummary | null;
+  assignments?: DeviceAssignmentSummary[];
+}
+
+export interface CreateDevicePayload {
+  serialNo: string;
+  name?: string | null;
+  streamUrl?: string | null;
+  hasMic?: boolean;
+  placeId?: number | string;
+  orgId?: number | string;
+}
+
+export interface UpdateDevicePayload {
+  serialNo?: string;
+  name?: string | null;
+  streamUrl?: string | null;
+  hasMic?: boolean;
+}
+
+export interface DeviceListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: DeviceStatus | 'all' | string;
+  orgId?: number | string;
+  placeId?: number | string;
+}
+
+export interface BulkReturnDevicesResponse {
+  returnedCount: number;
+  items: Device[];
 }
 
 export interface CameraConnectionHistoryEntry {
@@ -154,14 +241,75 @@ export interface Role {
   isSystemRole: boolean;
 }
 
+export interface SuperAdmin {
+  id: string;
+  name: string;
+  username: string;
+  role: string;
+  orgId: string | null;
+  isActive: boolean;
+  status: EntityStatus;
+  lastLoginAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOrganizationSummary {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface AdminAccount {
+  id: string;
+  name: string;
+  username: string;
+  role: string;
+  orgId: string | null;
+  emails: string[];
+  mobile: string | null;
+  emailNotificationEnabled: boolean;
+  smsNotificationEnabled: boolean;
+  isActive: boolean;
+  status: EntityStatus;
+  lastLoginAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  organizations: AdminOrganizationSummary[];
+}
+
+export type UserAccessType = 'ALL' | 'SELECTED';
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface UserOrganization {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
 export interface User {
   id: string;
+  name?: string;
   fullName: string;
   username: string;
   password?: string;
   phone: string;
+  orgId?: string | null;
   organizationId: string;
   organizationName?: string;
+  org?: UserOrganization | null;
+  accessType?: UserAccessType;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
+  isActive?: boolean;
   assignedSiteIds: string[];
   assignedCameraIds: string[];
   role: UserRoleName;
@@ -169,7 +317,68 @@ export interface User {
   status: EntityStatus;
   avatarUrl?: string;
   createdAt: string;
-  lastLoginAt?: string;
+  updatedAt?: string;
+  lastLoginAt?: string | null;
+}
+
+export interface UserListResponse {
+  items: User[];
+  pagination: Pagination;
+}
+
+export type UserDetailsResponse = User;
+
+export interface CreateUserPayload {
+  name: string;
+  username: string;
+  password: string;
+  orgId: number | string;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
+}
+
+export interface UpdateUserPayload {
+  name?: string;
+  username?: string;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
+}
+
+export interface UserAccessPlace {
+  id: string;
+  name: string;
+  type: EquipmentType;
+}
+
+export interface UserAccessDevice {
+  id: string;
+  name: string;
+  serialNo: string;
+  placeId: string;
+}
+
+export interface UserAccessConfig {
+  accessType: UserAccessType;
+  places: UserAccessPlace[];
+  devices: UserAccessDevice[];
+}
+
+export interface UpdateUserAccessPayload {
+  accessType: UserAccessType;
+  placeIds?: Array<number | string>;
+  deviceIds?: Array<number | string>;
+}
+
+export interface UpdateUserStatusPayload {
+  isActive: boolean;
+}
+
+export interface ResetUserPasswordPayload {
+  newPassword: string;
 }
 
 export interface AuthSession {

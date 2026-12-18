@@ -1,12 +1,11 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Activity,
   AlertTriangle,
   Building2,
   Camera,
   FileText,
-  GitBranch,
   LayoutDashboard,
-  MapPin,
   Settings,
   ShieldAlert,
   User as UserIcon,
@@ -37,21 +36,14 @@ export const SUPER_ADMIN_NAV_ITEMS: NavGroupItem[] = [
     to: ROUTES.SUPER_ADMIN.ORGANIZATIONS,
   },
   { id: 'users', label: 'User Management', icon: Users, to: ROUTES.SUPER_ADMIN.USERS },
-  { id: 'cameras', label: 'Camera Management', icon: Camera, to: ROUTES.SUPER_ADMIN.CAMERAS },
+  { id: 'cameras', label: 'Device Management', icon: Camera, to: ROUTES.SUPER_ADMIN.CAMERAS },
 ];
 
 export const ADMIN_NAV_ITEMS: NavGroupItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, to: ROUTES.ADMIN.DASHBOARD },
-  { id: 'sites', label: 'Site Management', icon: MapPin, to: ROUTES.ADMIN.SITES },
-  { id: 'cameras', label: 'Camera Management', icon: Camera, to: ROUTES.ADMIN.CAMERAS },
-  {
-    id: 'camera-assignment',
-    label: 'Camera Assignment',
-    icon: GitBranch,
-    to: ROUTES.ADMIN.CAMERA_ASSIGNMENT,
-  },
   { id: 'users', label: 'User Management', icon: Users, to: ROUTES.ADMIN.USERS },
   { id: 'monitoring', label: 'Camera Monitoring', icon: Video, to: ROUTES.ADMIN.MONITORING },
+  { id: 'camera-events', label: 'Camera Events', icon: Activity, to: ROUTES.ADMIN.CAMERA_EVENTS },
   { id: 'faults', label: 'Fault Monitoring', icon: ShieldAlert, to: ROUTES.ADMIN.FAULTS },
   { id: 'reports', label: 'Reports', icon: FileText, to: ROUTES.ADMIN.REPORTS },
   { id: 'settings', label: 'Settings', icon: Settings, to: ROUTES.ADMIN.SETTINGS },

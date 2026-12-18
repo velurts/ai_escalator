@@ -98,14 +98,14 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
           <DialogHeader>
             <DialogTitle>Change Password</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="current-password">Current Password</Label>
               <div className="relative">
                 <Input
                   id="current-password"
                   type={showCurrent ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  autoComplete="new-password"
                   className="pr-10"
                   {...register('currentPassword')}
                 />

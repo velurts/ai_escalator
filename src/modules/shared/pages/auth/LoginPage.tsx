@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, Lock, User } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -12,6 +12,11 @@ import { useAppDispatch } from '@/redux/hooks';
 import { setSession } from '@/redux/slices/authSlice';
 import logo from "../../../../assets/icons/aiescalator_logo.svg"
 
+const supportsTextSecurity =
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('-webkit-text-security', 'disc');
+
 const loginSchema = z.object({
   username: z.string().min(2, 'Enter a valid username'),
   password: z.string().min(4, 'Password must be at least 4 characters'),
@@ -24,10 +29,13 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [usernameUnlocked, setUsernameUnlocked] = useState(false);
+  const [passwordUnlocked, setPasswordUnlocked] = useState(false);
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -37,22 +45,40 @@ export function LoginPage() {
     },
   });
 
+  const completeLogin = (session: Awaited<ReturnType<typeof authService.login>>) => {
+    dispatch(setSession(session));
+    toast.success(`Welcome back, ${session.user.fullName}`);
+
+    const role = session.user.role;
+    const target =
+      role === 'Super Admin'
+        ? ROUTES.SUPER_ADMIN.DASHBOARD
+        : role === 'Admin'
+          ? ROUTES.ADMIN.DASHBOARD
+          : ROUTES.USER.DASHBOARD;
+
+    navigate(target, { replace: true });
+  };
+
   const performLogin = async (values: LoginFormValues) => {
     setSubmitting(true);
     try {
       const session = await authService.login(values);
-      dispatch(setSession(session));
-      toast.success(`Welcome back, ${session.user.fullName}`);
+      completeLogin(session);
+    } catch (err) {
+      toast.error(getReadableErrorMessage(err, 'Unable to sign in.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-      const role = session.user.role;
-      const target =
-        role === 'Super Admin'
-          ? ROUTES.SUPER_ADMIN.DASHBOARD
-          : role === 'Admin'
-          ? ROUTES.ADMIN.DASHBOARD
-          : ROUTES.USER.DASHBOARD;
-
-      navigate(target, { replace: true });
+  const quickDemoLogin = async (username: string) => {
+    setValue('username', username);
+    setValue('password', 'password123');
+    setSubmitting(true);
+    try {
+      const session = await authService.demoLogin(username);
+      completeLogin(session);
     } catch (err) {
       toast.error(getReadableErrorMessage(err, 'Unable to sign in.'));
     } finally {
@@ -85,7 +111,7 @@ export function LoginPage() {
               <ShieldCheck className="h-5 w-5" />
             </div> */}
             <div>
-             <img className='w-12' src={logo} alt="" />
+              <img className='w-12' src={logo} alt="" />
             </div>
             <div>
               <span className="text-xl font-bold tracking-tight text-white">AI Escalator</span>
@@ -139,18 +165,21 @@ export function LoginPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit(performLogin)} className="mt-8 space-y-5">
+            <form onSubmit={handleSubmit(performLogin)} autoComplete="off" className="mt-8 space-y-5">
               {/* Username */}
               <div className="space-y-1.5">
-                <label htmlFor="username" className="text-xs font-semibold text-[#123B32]">
+                <label htmlFor="login-user-field" className="text-xs font-semibold text-[#123B32]">
                   Username
                 </label>
                 <div className="relative">
                   <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-700/70" />
                   <input
-                    id="username"
+                    id="login-user-field"
                     type="text"
-                    autoComplete="username"
+                    autoComplete="off"
+                    spellCheck={false}
+                    readOnly={!usernameUnlocked}
+                    onFocus={() => setUsernameUnlocked(true)}
                     placeholder="Enter your username"
                     className={inputClass}
                     {...register('username')}
@@ -163,15 +192,23 @@ export function LoginPage() {
 
               {/* Password */}
               <div className="space-y-1.5">
-                <label htmlFor="password" className="text-xs font-semibold text-[#123B32]">
+                <label htmlFor="login-secret-field" className="text-xs font-semibold text-[#123B32]">
                   Password
                 </label>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-700/70" />
                   <input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
+                    id="login-secret-field"
+                    type={showPassword || supportsTextSecurity ? 'text' : 'password'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    readOnly={!passwordUnlocked}
+                    onFocus={() => setPasswordUnlocked(true)}
+                    style={
+                      !showPassword && supportsTextSecurity
+                        ? ({ WebkitTextSecurity: 'disc' } as CSSProperties)
+                        : undefined
+                    }
                     placeholder="Enter your password"
                     className={inputClass}
                     {...register('password')}
@@ -198,6 +235,29 @@ export function LoginPage() {
                 {submitting ? 'Logging in...' : 'Log in'}
               </button>
             </form>
+
+            {/* <div className="mt-7 border-t border-emerald-200/70 pt-5">
+              <p className="mb-2.5 text-center text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                Quick Demo Login (Mock Data)
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: 'Super Admin', user: 'admin' },
+                  { label: 'Admin', user: 'sophia.alvarez' },
+                  { label: 'User', user: 'customer' },
+                ].map((d) => (
+                  <button
+                    key={d.user}
+                    type="button"
+                    onClick={() => void quickDemoLogin(d.user)}
+                    disabled={submitting}
+                    className="h-9 rounded-lg border border-emerald-200 bg-white text-xs font-semibold text-[#123B32] shadow-2xs transition hover:border-[#16A36A] hover:bg-emerald-50 disabled:opacity-60 cursor-pointer"
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div> */}
           </div>
         </div>
       </div>

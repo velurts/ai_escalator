@@ -17,11 +17,12 @@ export const API_CONFIG = {
       refreshToken: '/api/auth/refresh',
     },
     ORGANIZATIONS: {
-      list: '/organizations', // pending backend confirmation
-      details: (id: string) => `/organizations/${id}`,
-      create: '/organizations',
-      update: (id: string) => `/organizations/${id}`,
-      delete: (id: string) => `/organizations/${id}`,
+      list: '/api/organizations',
+      details: (id: string) => `/api/organizations/${id}`,
+      create: '/api/organizations',
+      update: (id: string) => `/api/organizations/${id}`,
+      updateStatus: (id: string) => `/api/organizations/${id}/status`,
+      delete: (id: string) => `/api/organizations/${id}`,
     },
     SITES: {
       list: '/sites', // pending backend confirmation
@@ -39,6 +40,17 @@ export const API_CONFIG = {
       status: (id: string) => `/cameras/${id}/status`,
       assignment: (id: string) => `/cameras/${id}/assignment`,
       connectionHistory: (id: string) => `/cameras/${id}/connection-history`,
+    },
+    DEVICES: {
+      list: '/api/devices',
+      details: (id: string) => `/api/devices/${id}`,
+      create: '/api/devices',
+      update: (id: string) => `/api/devices/${id}`,
+      assign: (id: string) => `/api/devices/${id}/assign`,
+      reassign: (id: string) => `/api/devices/${id}/reassign`,
+      returnOne: (id: string) => `/api/devices/${id}/return`,
+      returnBulk: '/api/devices/return',
+      updateStatus: (id: string) => `/api/devices/${id}/status`,
     },
     MONITORING: {
       liveStream: (cameraId: string) => `/monitoring/cameras/${cameraId}/stream`, // pending backend confirmation
@@ -58,14 +70,29 @@ export const API_CONFIG = {
       updateStatus: (id: string) => `/alerts/${id}/status`,
       resolve: (id: string) => `/alerts/${id}/resolve`,
     },
+    SUPER_ADMINS: {
+      list: '/api/super-admins',
+      details: (id: string) => `/api/super-admins/${id}`,
+      create: '/api/super-admins',
+      update: (id: string) => `/api/super-admins/${id}`,
+      updateStatus: (id: string) => `/api/super-admins/${id}/status`,
+    },
+    ADMINS: {
+      list: '/api/admins',
+      details: (id: string) => `/api/admins/${id}`,
+      create: '/api/admins',
+      update: (id: string) => `/api/admins/${id}`,
+      updateOrganizations: (id: string) => `/api/admins/${id}/organizations`,
+      updateStatus: (id: string) => `/api/admins/${id}/status`,
+    },
     USERS: {
-      list: '/users', // pending backend confirmation
-      details: (id: string) => `/users/${id}`,
-      create: '/users',
-      update: (id: string) => `/users/${id}`,
-      delete: (id: string) => `/users/${id}`,
-      permissions: (id: string) => `/users/${id}/permissions`,
-      roles: '/roles',
+      list: '/api/users',
+      details: (id: string) => `/api/users/${id}`,
+      create: '/api/users',
+      update: (id: string) => `/api/users/${id}`,
+      updateStatus: (id: string) => `/api/users/${id}/status`,
+      resetPassword: (id: string) => `/api/users/${id}/password`,
+      access: (id: string) => `/api/users/${id}/access`,
     },
     ANALYTICS: {
       dashboard: '/analytics/dashboard', // pending backend confirmation

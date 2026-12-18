@@ -1,4 +1,5 @@
-import { MapPin } from 'lucide-react';
+import { Eye, MapPin } from 'lucide-react';
+import { Button } from '@/modules/shared/components/ui/button';
 import { Card } from '@/modules/shared/components/ui/card';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { CameraPlayer } from './CameraPlayer';
@@ -15,6 +16,7 @@ interface CameraCardProps {
 export function CameraCard({
   camera,
   aiOverlayEnabled = true,
+  onViewDetails,
   onFullscreen,
   compact = false,
 }: CameraCardProps) {
@@ -58,17 +60,22 @@ export function CameraCard({
           <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
           <span className="truncate">{camera.location}</span>
         </div>
-        {/* <div className="mt-1 flex items-center justify-between border-t border-[#E2E8F0] pt-2.5">
+        <div className="mt-1 flex items-center justify-between border-t border-[#E2E8F0] pt-2.5">
           <span className="text-[11px] font-medium text-slate-500">
             AI: <span className="text-slate-700">{camera.aiProcessingStatus}</span>
           </span>
           {onViewDetails && (
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => onViewDetails(camera)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs text-[#123B32] hover:bg-emerald-50"
+              onClick={() => onViewDetails(camera)}
+            >
               <Eye className="h-3.5 w-3.5" />
-              Details
+              View Details
             </Button>
           )}
-        </div> */}
+        </div>
       </div>
     </Card>
   );

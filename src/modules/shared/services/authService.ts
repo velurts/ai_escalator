@@ -1,4 +1,5 @@
 import { API_CONFIG } from '@/config/apiConfig';
+import { mockHandlers } from '@/mocks/mockHandlers';
 import { apiClient } from './apiClient';
 import type {
   APIResponse,
@@ -108,5 +109,13 @@ export const authService = {
       payload
     );
     return res.data.data;
+  },
+
+  async demoLogin(username: string): Promise<AuthSession> {
+    try {
+      return await authService.login({ username, password: 'password123' });
+    } catch {
+      return mockHandlers.login({ username, password: 'password123' });
+    }
   },
 };
