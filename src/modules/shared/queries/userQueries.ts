@@ -12,6 +12,7 @@ import type {
 export const userKeys = {
   all: ['users'] as const,
   list: (params?: UserListParams | ListQueryParams) => ['users', 'list', params] as const,
+  orgAll: (orgId: string) => ['users', 'org-all', orgId] as const,
   details: (id: string) => ['users', 'details', id] as const,
   access: (id: string) => ['users', 'access', id] as const,
 };
@@ -21,6 +22,14 @@ export function useUsers(params?: UserListParams | ListQueryParams, enabled = tr
     queryKey: userKeys.list(params),
     queryFn: () => userService.getUsers(params),
     enabled,
+  });
+}
+
+export function useAllOrgUsers(orgId: string, enabled = true) {
+  return useQuery({
+    queryKey: userKeys.orgAll(orgId),
+    queryFn: () => userService.getAllUsersByOrg(orgId),
+    enabled: enabled && Boolean(orgId),
   });
 }
 

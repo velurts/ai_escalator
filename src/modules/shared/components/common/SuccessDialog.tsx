@@ -31,8 +31,8 @@ export function SuccessDialog({
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-[#16A36A] ring-4 ring-emerald-50/70 animate-pop-in">
             <CheckCircle2 className="h-6 w-6" />
           </div>
-          <DialogTitle className="text-lg font-bold text-[#0E2F28]">{title}</DialogTitle>
-          <DialogDescription className="text-sm text-slate-600">{message}</DialogDescription>
+          <DialogTitle className="font-bold text-[#0E2F28]">{title}</DialogTitle>
+          <DialogDescription className="text-[15px] font-medium text-slate-700">{message}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="sm:justify-center">
           <Button

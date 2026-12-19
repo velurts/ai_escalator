@@ -49,7 +49,7 @@ export function UserAccessFields({
             onChange={() => onAccessTypeChange('ALL')}
             className="accent-[#123B32]"
           />
-          <span className="text-sm font-semibold text-slate-900">All locations and devices</span>
+          <span className="text-[15px] font-semibold text-slate-900">All locations and devices</span>
         </label>
 
         <label
@@ -66,7 +66,7 @@ export function UserAccessFields({
             onChange={() => onAccessTypeChange('SELECTED')}
             className="accent-[#123B32]"
           />
-          <span className="text-sm font-semibold text-slate-900">Selected only</span>
+          <span className="text-[15px] font-semibold text-slate-900">Selected only</span>
         </label>
       </div>
 
@@ -79,7 +79,7 @@ export function UserAccessFields({
         <div className="collapse-panel-inner">
           <div className="space-y-4">
             {!hasOrganization ? (
-              <p className="rounded-[8px] border border-dashed border-[#E2E8F0] p-3 text-xs text-slate-400 animate-card-enter">
+              <p className="rounded-[8px] border border-dashed border-[#CBD5E1] p-3 text-[14px] font-medium text-slate-600 animate-card-enter">
                 Select an organization to choose locations and devices.
               </p>
             ) : isLoading ? (
@@ -88,15 +88,15 @@ export function UserAccessFields({
               <>
                 <div className="space-y-2 animate-card-enter">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <Label className="text-[13px] font-bold uppercase tracking-wider text-slate-700">
                       Locations (Active)
                     </Label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-[13px] font-semibold text-slate-600">
                       {selectedPlaceIds.length} selected
                     </span>
                   </div>
                   {places.length === 0 ? (
-                    <p className="rounded-[8px] border border-dashed border-[#E2E8F0] p-3 text-xs text-slate-400">
+                    <p className="rounded-[8px] border border-dashed border-[#CBD5E1] p-3 text-[14px] font-medium text-slate-600">
                       No active locations available in this organization.
                     </p>
                   ) : (
@@ -106,18 +106,18 @@ export function UserAccessFields({
                         return (
                           <label
                             key={place.id}
-                            className="flex items-center justify-between gap-2 text-xs cursor-pointer text-slate-800"
+                            className="flex items-center justify-between gap-2 text-[14px] cursor-pointer text-slate-900"
                           >
-                            <span className="flex items-center gap-2">
+                            <span className="flex items-center gap-2.5">
                               <input
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => onTogglePlace(place.id)}
-                                className="rounded border-slate-300"
+                                className="h-4 w-4 rounded border-slate-300"
                               />
                               <span className="font-medium">{place.name}</span>
                             </span>
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700">
+                            <span className="rounded bg-slate-100 px-3 py-1 text-[13px] font-semibold text-slate-700">
                               {place.type}
                             </span>
                           </label>
@@ -129,15 +129,15 @@ export function UserAccessFields({
 
                 <div className="space-y-2 animate-card-enter">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <Label className="text-[13px] font-bold uppercase tracking-wider text-slate-700">
                       Devices (Grouped by Location)
                     </Label>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-[13px] font-semibold text-slate-600">
                       {selectedDeviceIds.length} selected
                     </span>
                   </div>
                   {assignedDevices.length === 0 ? (
-                    <p className="rounded-[8px] border border-dashed border-[#E2E8F0] p-3 text-xs text-slate-400">
+                    <p className="rounded-[8px] border border-dashed border-[#CBD5E1] p-3 text-[14px] font-medium text-slate-600">
                       No assigned devices available in this organization.
                     </p>
                   ) : (
@@ -149,38 +149,38 @@ export function UserAccessFields({
                         if (placeDevices.length === 0) return null;
                         const placeSelected = selectedPlaceIds.includes(place.id);
                         return (
-                          <div key={place.id} className="space-y-1">
-                            <p className="text-xs font-bold text-slate-700">
+                          <div key={place.id} className="space-y-1.5">
+                            <p className="text-[14px] font-bold text-slate-800">
                               {place.name}
                               {placeSelected && (
-                                <span className="ml-1.5 font-normal text-[#123B32]">
+                                <span className="ml-1.5 font-medium text-[#123B32]">
                                   (All devices granted via location)
                                 </span>
                               )}
                             </p>
-                            <div className="space-y-1 pl-3">
+                            <div className="space-y-2 pl-3">
                               {placeDevices.map((dev) => {
                                 const checked = placeSelected || selectedDeviceIds.includes(dev.id);
                                 return (
                                   <label
                                     key={dev.id}
-                                    className={`flex items-center justify-between gap-2 text-xs ${
+                                    className={`flex items-center justify-between gap-2 text-[14px] ${
                                       placeSelected
-                                        ? 'cursor-not-allowed text-slate-500'
-                                        : 'cursor-pointer text-slate-800'
+                                        ? 'cursor-not-allowed text-slate-600'
+                                        : 'cursor-pointer text-slate-900'
                                     }`}
                                   >
-                                    <span className="flex items-center gap-2">
+                                    <span className="flex items-center gap-2.5">
                                       <input
                                         type="checkbox"
                                         checked={checked}
                                         disabled={placeSelected}
                                         onChange={() => onToggleDevice(dev.id)}
-                                        className="rounded border-slate-300"
+                                        className="h-4 w-4 rounded border-slate-300"
                                       />
-                                      <span>{dev.name || dev.serialNo}</span>
+                                      <span className="font-medium">{dev.name || dev.serialNo}</span>
                                     </span>
-                                    <span className="font-mono text-xs text-slate-600">
+                                    <span className="font-mono text-[13px] text-slate-600">
                                       {dev.serialNo}
                                     </span>
                                   </label>
@@ -196,7 +196,7 @@ export function UserAccessFields({
 
                 <div className="collapse-panel" data-open={isEmptySelection}>
                   <div className="collapse-panel-inner">
-                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+                    <p className="text-[13px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
                       Warning: Saving Selected access with no locations or devices checked means{' '}
                       <strong>this user will see nothing.</strong>
                     </p>
