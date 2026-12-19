@@ -119,39 +119,45 @@ function DeviceEditForm({
   };
 
   return (
-    <form onSubmit={form.handleSubmit(handleSubmit)} autoComplete="off" className="space-y-4">
-      <div className="space-y-2">
-        <Label>Serial Number</Label>
-        <Input disabled={isLocked} {...form.register('serialNo')} />
+    <form onSubmit={form.handleSubmit(handleSubmit)} autoComplete="off" className="space-y-5">
+      <div className="space-y-1">
+        <div className="space-y-2">
+          <Label>Serial Number</Label>
+          <Input disabled={isLocked} {...form.register('serialNo')} />
+        </div>
         {isLocked && (
-          <p className="!mt-1 text-xs font-medium text-amber-800">
+          <p className="text-[13px] font-medium text-amber-800">
             Serial number cannot be changed once the device has been assigned or has alerts or
             commands.
           </p>
         )}
         {form.formState.errors.serialNo && (
-          <p className="!mt-1 text-xs text-red-600">{form.formState.errors.serialNo.message}</p>
+          <p className="text-[13px] font-medium text-red-600">{form.formState.errors.serialNo.message}</p>
         )}
       </div>
 
-      <div className="space-y-2">
-        <Label>Device Name</Label>
-        <Input placeholder="Optional device name" {...form.register('name')} />
+      <div className="space-y-1">
+        <div className="space-y-2">
+          <Label>Device Name</Label>
+          <Input placeholder="Optional device name" {...form.register('name')} />
+        </div>
         {form.formState.errors.name && (
-          <p className="!mt-1 text-xs text-red-600">{form.formState.errors.name.message}</p>
+          <p className="text-[13px] font-medium text-red-600">{form.formState.errors.name.message}</p>
         )}
       </div>
 
-      <div className="space-y-2">
-        <Label>Stream URL</Label>
-        <Input placeholder="rtsp://cam.example.com/live" {...form.register('streamUrl')} />
+      <div className="space-y-1">
+        <div className="space-y-2">
+          <Label>Stream URL</Label>
+          <Input placeholder="rtsp://cam.example.com/live" {...form.register('streamUrl')} />
+        </div>
         {form.formState.errors.streamUrl && (
-          <p className="!mt-1 text-xs text-red-600">{form.formState.errors.streamUrl.message}</p>
+          <p className="text-[13px] font-medium text-red-600">{form.formState.errors.streamUrl.message}</p>
         )}
       </div>
 
-      <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-        <input type="checkbox" {...form.register('hasMic')} className="rounded border-slate-300" />
+      <label className="flex items-center gap-2.5 text-[14px] font-semibold text-slate-800 cursor-pointer">
+        <input type="checkbox" {...form.register('hasMic')} className="h-4 w-4 rounded border-slate-300" />
         <span>Device has built-in microphone</span>
       </label>
 
@@ -210,7 +216,7 @@ function DeviceAssignForm({
     <>
       <div className="space-y-4">
         {isReturned && device.lastAssignment && (
-          <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-slate-600">
+          <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[14px] font-medium text-slate-700">
             Previous: <strong>{device.lastAssignment.org.name}</strong> ·{' '}
             {device.lastAssignment.place.name} ({device.lastAssignment.place.type})
           </div>
@@ -293,7 +299,7 @@ function DeviceStatusForm({
   return (
     <>
       <div className="space-y-4">
-        <p className="text-xs text-slate-600">
+        <p className="text-[14px] font-medium text-slate-700">
           Current status: <strong>{DEVICE_STATUS_LABELS[device.status]}</strong>
         </p>
         <div className="space-y-2">
@@ -309,7 +315,7 @@ function DeviceStatusForm({
         </div>
         <div className="collapse-panel" data-open={nextStatus === 'RETIRED'}>
           <div className="collapse-panel-inner">
-            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-[8px] px-3 py-2">
+            <p className="text-[13px] font-medium text-red-700 bg-red-50 border border-red-200 rounded-[8px] px-3 py-2">
               Retiring a device is final and cannot be reversed.
             </p>
           </div>

@@ -535,46 +535,52 @@ export function SuperAdminsTab() {
           <DialogHeader>
             <DialogTitle>Create Super Admin</DialogTitle>
           </DialogHeader>
-          <form onSubmit={createForm.handleSubmit(handleCreate)} autoComplete="off" className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="sa-create-name">Full Name</Label>
-              <Input id="sa-create-name" placeholder="e.g. Second Super Admin" {...createForm.register('name')} />
+          <form onSubmit={createForm.handleSubmit(handleCreate)} autoComplete="off" className="space-y-5">
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="sa-create-name" required>Full Name</Label>
+                <Input id="sa-create-name" placeholder="e.g. Second Super Admin" {...createForm.register('name')} />
+              </div>
               {createForm.formState.errors.name && (
-                <p className="!mt-1 text-xs text-red-600">{createForm.formState.errors.name.message}</p>
+                <p className="text-[13px] font-medium text-red-600">{createForm.formState.errors.name.message}</p>
               )}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="sa-create-username">Username</Label>
-              <Input id="sa-create-username" placeholder="e.g. superadmin2" {...createForm.register('username')} />
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="sa-create-username" required>Username</Label>
+                <Input id="sa-create-username" placeholder="e.g. superadmin2" {...createForm.register('username')} />
+              </div>
               {createForm.formState.errors.username && (
-                <p className="!mt-1 text-xs text-red-600">
+                <p className="text-[13px] font-medium text-red-600">
                   {createForm.formState.errors.username.message}
                 </p>
               )}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="sa-create-password">Password</Label>
-              <div className="relative">
-                <Input
-                  id="sa-create-password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="6 to 64 characters"
-                  className="pr-10"
-                  {...createForm.register('password')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="sa-create-password" required>Password</Label>
+                <div className="relative">
+                  <Input
+                    id="sa-create-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="6 to 64 characters"
+                    className="pr-10"
+                    {...createForm.register('password')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               {createForm.formState.errors.password && (
-                <p className="!mt-1 text-xs text-red-600">
+                <p className="text-[13px] font-medium text-red-600">
                   {createForm.formState.errors.password.message}
                 </p>
               )}
@@ -624,20 +630,24 @@ export function SuperAdminsTab() {
               onRetry={() => void editQuery.refetch()}
             />
           ) : (
-            <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="sa-edit-name">Full Name</Label>
-                <Input id="sa-edit-name" {...editForm.register('name')} />
+            <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-5">
+              <div className="space-y-1">
+                <div className="space-y-2">
+                  <Label htmlFor="sa-edit-name">Full Name</Label>
+                  <Input id="sa-edit-name" {...editForm.register('name')} />
+                </div>
                 {editForm.formState.errors.name && (
-                  <p className="!mt-1 text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+                  <p className="text-[13px] font-medium text-red-600">{editForm.formState.errors.name.message}</p>
                 )}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="sa-edit-username">Username</Label>
-                <Input id="sa-edit-username" {...editForm.register('username')} />
+              <div className="space-y-1">
+                <div className="space-y-2">
+                  <Label htmlFor="sa-edit-username">Username</Label>
+                  <Input id="sa-edit-username" {...editForm.register('username')} />
+                </div>
                 {editForm.formState.errors.username && (
-                  <p className="!mt-1 text-xs text-red-600">
+                  <p className="text-[13px] font-medium text-red-600">
                     {editForm.formState.errors.username.message}
                   </p>
                 )}
@@ -700,51 +710,55 @@ export function SuperAdminsTab() {
           <form
             onSubmit={resetPasswordForm.handleSubmit(handleResetPasswordSubmit)}
             autoComplete="off"
-            className="space-y-4"
+            className="space-y-5"
           >
-            <p className="text-sm font-medium text-slate-900">
+            <p className="text-[15px] font-medium text-slate-900">
               {resetPasswordTarget?.name}{' '}
-              <span className="font-normal text-slate-500">@{resetPasswordTarget?.username}</span>
+              <span className="font-normal text-slate-600">@{resetPasswordTarget?.username}</span>
             </p>
-            <div className="space-y-2">
-              <Label htmlFor="sa-reset-password">New Password</Label>
-              <div className="relative">
-                <Input
-                  id="sa-reset-password"
-                  type={showResetPassword ? 'text' : 'password'}
-                  placeholder="6 to 64 characters"
-                  className="pr-10"
-                  {...resetPasswordForm.register('newPassword')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowResetPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={showResetPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showResetPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="sa-reset-password">New Password</Label>
+                <div className="relative">
+                  <Input
+                    id="sa-reset-password"
+                    type={showResetPassword ? 'text' : 'password'}
+                    placeholder="6 to 64 characters"
+                    className="pr-10"
+                    {...resetPasswordForm.register('newPassword')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showResetPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
               </div>
               {resetPasswordForm.formState.errors.newPassword && (
-                <p className="!mt-1 text-xs text-red-600">
+                <p className="text-[13px] font-medium text-red-600">
                   {resetPasswordForm.formState.errors.newPassword.message}
                 </p>
               )}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="sa-reset-confirm-password">Confirm Password</Label>
-              <Input
-                id="sa-reset-confirm-password"
-                type={showResetPassword ? 'text' : 'password'}
-                placeholder="Re-enter new password"
-                {...resetPasswordForm.register('confirmPassword')}
-              />
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="sa-reset-confirm-password">Confirm Password</Label>
+                <Input
+                  id="sa-reset-confirm-password"
+                  type={showResetPassword ? 'text' : 'password'}
+                  placeholder="Re-enter new password"
+                  {...resetPasswordForm.register('confirmPassword')}
+                />
+              </div>
               {resetPasswordForm.formState.errors.confirmPassword && (
-                <p className="!mt-1 text-xs text-red-600">
+                <p className="text-[13px] font-medium text-red-600">
                   {resetPasswordForm.formState.errors.confirmPassword.message}
                 </p>
               )}

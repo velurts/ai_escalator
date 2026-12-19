@@ -558,7 +558,7 @@ export function AdminsTab() {
       header: 'Assigned Organizations',
       render: (a) =>
         a.organizations.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5 min-w-[220px] max-w-[360px]">
+          <div className="flex flex-wrap gap-2 min-w-[220px] max-w-[360px]">
             {a.organizations.map((org) => (
               <span
                 key={org.id}
@@ -688,53 +688,55 @@ export function AdminsTab() {
     idPrefix: string
   ) => (
     <div className="space-y-4 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-      <p className="text-xs font-semibold text-slate-700">Notification Settings</p>
+      <p className="text-[15px] font-semibold text-slate-900">Notification Settings</p>
 
-      <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-email-input`} className="text-xs">
-          Emails
-        </Label>
-        <div className="flex items-center gap-2">
-          <Input
-            id={`${idPrefix}-email-input`}
-            type="email"
-            placeholder="admin@example.com"
-            value={draft.emailInput}
-            onChange={(e) =>
-              setter((prev) => ({ ...prev, emailInput: e.target.value, emailError: '' }))
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                addEmailToDraft(setter, draft);
+      <div className="space-y-1">
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-email-input`} className="text-[14px]">
+            Emails
+          </Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id={`${idPrefix}-email-input`}
+              type="email"
+              placeholder="admin@example.com"
+              value={draft.emailInput}
+              onChange={(e) =>
+                setter((prev) => ({ ...prev, emailInput: e.target.value, emailError: '' }))
               }
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="shrink-0"
-            onClick={() => addEmailToDraft(setter, draft)}
-            disabled={draft.emails.length >= 5}
-          >
-            Add
-          </Button>
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addEmailToDraft(setter, draft);
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => addEmailToDraft(setter, draft)}
+              disabled={draft.emails.length >= 5}
+            >
+              Add
+            </Button>
+          </div>
         </div>
         {draft.emailError && (
-          <p className="!mt-1 text-xs text-red-600 animate-card-enter">{draft.emailError}</p>
+          <p className="text-[13px] font-medium text-red-600 animate-card-enter">{draft.emailError}</p>
         )}
         {draft.emails.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-1">
             {draft.emails.map((email) => (
               <span
                 key={email}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs text-slate-700 animate-card-enter"
+                className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3 py-1 text-[13px] font-medium text-slate-800 animate-card-enter"
               >
                 {email}
                 <button
                   type="button"
                   onClick={() => removeEmailFromDraft(setter, email)}
-                  className="text-slate-400 hover:text-red-600"
+                  className="text-slate-500 hover:text-red-600"
                   aria-label={`Remove ${email}`}
                 >
                   <X className="h-3 w-3" />
@@ -745,32 +747,34 @@ export function AdminsTab() {
         )}
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-mobile`} className="text-xs">
-          Mobile Number
-        </Label>
-        <Input
-          id={`${idPrefix}-mobile`}
-          placeholder="e.g. +919876543210"
-          value={draft.mobile}
-          onChange={(e) =>
-            setter((prev) => ({
-              ...prev,
-              mobile: e.target.value,
-              mobileError: '',
-              smsSwitchError: '',
-            }))
-          }
-        />
+      <div className="space-y-1">
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-mobile`} className="text-[14px]">
+            Mobile Number
+          </Label>
+          <Input
+            id={`${idPrefix}-mobile`}
+            placeholder="e.g. +919876543210"
+            value={draft.mobile}
+            onChange={(e) =>
+              setter((prev) => ({
+                ...prev,
+                mobile: e.target.value,
+                mobileError: '',
+                smsSwitchError: '',
+              }))
+            }
+          />
+        </div>
         {draft.mobileError && (
-          <p className="!mt-1 text-xs text-red-600 animate-card-enter">{draft.mobileError}</p>
+          <p className="text-[13px] font-medium text-red-600 animate-card-enter">{draft.mobileError}</p>
         )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2.5">
-            <span className="text-xs font-medium text-slate-700">Email alerts</span>
+            <span className="text-[14px] font-semibold text-slate-800">Email alerts</span>
             <Switch
               checked={draft.emailNotificationEnabled}
               disabled={!draft.emailNotificationEnabled && draft.emails.length === 0}
@@ -784,13 +788,13 @@ export function AdminsTab() {
             />
           </div>
           {draft.emailSwitchError && (
-            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.emailSwitchError}</p>
+            <p className="text-[13px] font-medium text-red-700 animate-card-enter">{draft.emailSwitchError}</p>
           )}
         </div>
 
         <div className="space-y-1">
           <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2.5">
-            <span className="text-xs font-medium text-slate-700">SMS alerts</span>
+            <span className="text-[14px] font-semibold text-slate-800">SMS alerts</span>
             <Switch
               checked={draft.smsNotificationEnabled}
               disabled={!draft.smsNotificationEnabled && !draft.mobile.trim()}
@@ -804,7 +808,7 @@ export function AdminsTab() {
             />
           </div>
           {draft.smsSwitchError && (
-            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.smsSwitchError}</p>
+            <p className="text-[13px] font-medium text-red-700 animate-card-enter">{draft.smsSwitchError}</p>
           )}
         </div>
       </div>
@@ -881,53 +885,59 @@ export function AdminsTab() {
           </DialogHeader>
           <form onSubmit={createForm.handleSubmit(handleCreate)} autoComplete="off" className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="admin-create-name">Full Name</Label>
-                <Input
-                  id="admin-create-name"
-                  placeholder="e.g. Regional Admin"
-                  {...createForm.register('name')}
-                />
+              <div className="space-y-1">
+                <div className="space-y-2">
+                  <Label htmlFor="admin-create-name" required>Full Name</Label>
+                  <Input
+                    id="admin-create-name"
+                    placeholder="e.g. Regional Admin"
+                    {...createForm.register('name')}
+                  />
+                </div>
                 {createForm.formState.errors.name && (
-                  <p className="!mt-1 text-xs text-red-600">{createForm.formState.errors.name.message}</p>
+                  <p className="text-[13px] font-medium text-red-600">{createForm.formState.errors.name.message}</p>
                 )}
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="admin-create-username">Username</Label>
-                <Input
-                  id="admin-create-username"
-                  placeholder="e.g. admin1"
-                  {...createForm.register('username')}
-                />
+              <div className="space-y-1">
+                <div className="space-y-2">
+                  <Label htmlFor="admin-create-username" required>Username</Label>
+                  <Input
+                    id="admin-create-username"
+                    placeholder="e.g. admin1"
+                    {...createForm.register('username')}
+                  />
+                </div>
                 {createForm.formState.errors.username && (
-                  <p className="!mt-1 text-xs text-red-600">
+                  <p className="text-[13px] font-medium text-red-600">
                     {createForm.formState.errors.username.message}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="admin-create-password">Password</Label>
-              <div className="relative">
-                <Input
-                  id="admin-create-password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="6 to 64 characters"
-                  className="pr-10"
-                  {...createForm.register('password')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="admin-create-password" required>Password</Label>
+                <div className="relative">
+                  <Input
+                    id="admin-create-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="6 to 64 characters"
+                    className="pr-10"
+                    {...createForm.register('password')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               {createForm.formState.errors.password && (
-                <p className="!mt-1 text-xs text-red-600">
+                <p className="text-[13px] font-medium text-red-600">
                   {createForm.formState.errors.password.message}
                 </p>
               )}
@@ -935,15 +945,15 @@ export function AdminsTab() {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label>Assign Organizations (Active Only)</Label>
-                <span className="text-xs text-slate-500">{createOrgIds.length} selected</span>
+                <Label required>Assign Organizations (Active Only)</Label>
+                <span className="text-[13px] font-semibold text-slate-600">{createOrgIds.length} selected</span>
               </div>
               {orgsLoading ? (
                 <LoadingSkeleton rows={2} />
               ) : (
                 <div className="max-h-36 space-y-2 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-3">
                   {orgs.length === 0 ? (
-                    <p className="text-xs text-slate-500">No organizations available.</p>
+                    <p className="text-[14px] font-medium text-slate-600">No organizations available.</p>
                   ) : (
                     orgs.map((org) => {
                       const isActive = org.status === 'Active';
@@ -951,10 +961,10 @@ export function AdminsTab() {
                       return (
                         <label
                           key={org.id}
-                          className={`flex items-center justify-between gap-2 text-xs ${
+                          className={`flex items-center justify-between gap-2 text-[14px] ${
                             isActive
                               ? 'cursor-pointer text-slate-800'
-                              : 'cursor-not-allowed text-slate-400'
+                              : 'cursor-not-allowed text-slate-500'
                           }`}
                         >
                           <span className="flex items-center gap-2">
@@ -974,7 +984,7 @@ export function AdminsTab() {
                   )}
                 </div>
               )}
-              {createOrgError && <p className="text-xs text-red-600">{createOrgError}</p>}
+              {createOrgError && <p className="text-[13px] font-medium text-red-600">{createOrgError}</p>}
             </div>
 
             {renderNotificationsSection(createNotif, setCreateNotif, 'admin-create')}
@@ -1016,21 +1026,25 @@ export function AdminsTab() {
               onRetry={() => void editQuery.refetch()}
             />
           ) : (
-            <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
+            <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="admin-edit-name">Full Name</Label>
-                  <Input id="admin-edit-name" {...editForm.register('name')} />
+                <div className="space-y-1">
+                  <div className="space-y-2">
+                    <Label htmlFor="admin-edit-name">Full Name</Label>
+                    <Input id="admin-edit-name" {...editForm.register('name')} />
+                  </div>
                   {editForm.formState.errors.name && (
-                    <p className="!mt-1 text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+                    <p className="text-[13px] font-medium text-red-600">{editForm.formState.errors.name.message}</p>
                   )}
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="admin-edit-username">Username</Label>
-                  <Input id="admin-edit-username" {...editForm.register('username')} />
+                <div className="space-y-1">
+                  <div className="space-y-2">
+                    <Label htmlFor="admin-edit-username">Username</Label>
+                    <Input id="admin-edit-username" {...editForm.register('username')} />
+                  </div>
                   {editForm.formState.errors.username && (
-                    <p className="!mt-1 text-xs text-red-600">
+                    <p className="text-[13px] font-medium text-red-600">
                       {editForm.formState.errors.username.message}
                     </p>
                   )}
@@ -1086,12 +1100,12 @@ export function AdminsTab() {
             <LoadingSkeleton rows={4} />
           ) : (
             <div className="space-y-4">
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+              <p className="text-[13px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
                 Removing an organization removes this admin&apos;s access to its users.
               </p>
               <div className="max-h-60 space-y-2 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-3">
                 {manageOrgOptions.length === 0 ? (
-                  <p className="text-xs text-slate-500">No organizations available.</p>
+                  <p className="text-[14px] font-medium text-slate-600">No organizations available.</p>
                 ) : (
                   manageOrgOptions.map((org) => {
                     const checked = selectedOrgIds.includes(org.id);
@@ -1100,9 +1114,9 @@ export function AdminsTab() {
                     return (
                       <label
                         key={org.id}
-                        className={`flex items-center justify-between gap-2 text-xs ${
+                        className={`flex items-center justify-between gap-2 text-[14px] ${
                           disabled
-                            ? 'cursor-not-allowed text-slate-400'
+                            ? 'cursor-not-allowed text-slate-500'
                             : 'cursor-pointer text-slate-800'
                         }`}
                       >
@@ -1122,7 +1136,7 @@ export function AdminsTab() {
                   })
                 )}
               </div>
-              <p className="text-xs text-slate-500">{selectedOrgIds.length} organization(s) selected</p>
+              <p className="text-[13px] font-semibold text-slate-600">{selectedOrgIds.length} organization(s) selected</p>
             </div>
           )}
           <DialogFooter>
@@ -1161,47 +1175,51 @@ export function AdminsTab() {
           >
             <p className="text-sm font-medium text-slate-900">
               {resetPasswordAdmin?.name}{' '}
-              <span className="font-normal text-slate-500">@{resetPasswordAdmin?.username}</span>
+              <span className="font-normal text-slate-600">@{resetPasswordAdmin?.username}</span>
             </p>
-            <div className="space-y-2">
-              <Label htmlFor="admin-reset-password">New Password</Label>
-              <div className="relative">
-                <Input
-                  id="admin-reset-password"
-                  type={showResetPassword ? 'text' : 'password'}
-                  placeholder="6 to 64 characters"
-                  className="pr-10"
-                  {...resetPasswordForm.register('newPassword')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowResetPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={showResetPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showResetPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="admin-reset-password">New Password</Label>
+                <div className="relative">
+                  <Input
+                    id="admin-reset-password"
+                    type={showResetPassword ? 'text' : 'password'}
+                    placeholder="6 to 64 characters"
+                    className="pr-10"
+                    {...resetPasswordForm.register('newPassword')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showResetPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
               </div>
               {resetPasswordForm.formState.errors.newPassword && (
-                <p className="!mt-1 text-xs text-red-600">
+                <p className="text-[13px] font-medium text-red-600">
                   {resetPasswordForm.formState.errors.newPassword.message}
                 </p>
               )}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="admin-reset-confirm-password">Confirm Password</Label>
-              <Input
-                id="admin-reset-confirm-password"
-                type={showResetPassword ? 'text' : 'password'}
-                placeholder="Re-enter new password"
-                {...resetPasswordForm.register('confirmPassword')}
-              />
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="admin-reset-confirm-password">Confirm Password</Label>
+                <Input
+                  id="admin-reset-confirm-password"
+                  type={showResetPassword ? 'text' : 'password'}
+                  placeholder="Re-enter new password"
+                  {...resetPasswordForm.register('confirmPassword')}
+                />
+              </div>
               {resetPasswordForm.formState.errors.confirmPassword && (
-                <p className="!mt-1 text-xs text-red-600">
+                <p className="text-[13px] font-medium text-red-600">
                   {resetPasswordForm.formState.errors.confirmPassword.message}
                 </p>
               )}

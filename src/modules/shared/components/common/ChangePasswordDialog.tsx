@@ -104,65 +104,71 @@ export function ChangePasswordDialog({ open, onOpenChange }: ChangePasswordDialo
           <DialogHeader>
             <DialogTitle>Change Password</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="current-password">Current Password</Label>
-              <div className="relative">
-                <Input
-                  id="current-password"
-                  type={showCurrent ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  className="pr-10"
-                  {...register('currentPassword')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowCurrent((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={showCurrent ? 'Hide password' : 'Show password'}
-                >
-                  {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+          <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-5">
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="current-password">Current Password</Label>
+                <div className="relative">
+                  <Input
+                    id="current-password"
+                    type={showCurrent ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    className="pr-10"
+                    {...register('currentPassword')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrent((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    aria-label={showCurrent ? 'Hide password' : 'Show password'}
+                  >
+                    {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               {errors.currentPassword && (
-                <p className="!mt-1 text-xs text-red-600">{errors.currentPassword.message}</p>
+                <p className="text-[13px] font-medium text-red-600">{errors.currentPassword.message}</p>
               )}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="new-password">New Password</Label>
-              <div className="relative">
-                <Input
-                  id="new-password"
-                  type={showNew ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  className="pr-10"
-                  {...register('newPassword')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNew((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={showNew ? 'Hide password' : 'Show password'}
-                >
-                  {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="new-password">New Password</Label>
+                <div className="relative">
+                  <Input
+                    id="new-password"
+                    type={showNew ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    className="pr-10"
+                    {...register('newPassword')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNew((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    aria-label={showNew ? 'Hide password' : 'Show password'}
+                  >
+                    {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               {errors.newPassword && (
-                <p className="!mt-1 text-xs text-red-600">{errors.newPassword.message}</p>
+                <p className="text-[13px] font-medium text-red-600">{errors.newPassword.message}</p>
               )}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="confirm-password">Confirm New Password</Label>
-              <Input
-                id="confirm-password"
-                type="password"
-                autoComplete="new-password"
-                {...register('confirmPassword')}
-              />
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label htmlFor="confirm-password">Confirm New Password</Label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  {...register('confirmPassword')}
+                />
+              </div>
               {errors.confirmPassword && (
-                <p className="!mt-1 text-xs text-red-600">{errors.confirmPassword.message}</p>
+                <p className="text-[13px] font-medium text-red-600">{errors.confirmPassword.message}</p>
               )}
             </div>
 
