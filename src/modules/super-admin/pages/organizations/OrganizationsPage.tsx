@@ -1,63 +1,136 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Building2, Edit, Eye, MapPin, Plus, Power, Trash2 } from 'lucide-react';
-import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/modules/shared/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/modules/shared/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/modules/shared/components/ui/dialog';
 import { Input } from '@/modules/shared/components/ui/input';
 import { Label } from '@/modules/shared/components/ui/label';
 import { Select } from '@/modules/shared/components/ui/select';
+import { Switch } from '@/modules/shared/components/ui/switch';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
-import { EquipmentBadge } from '@/modules/shared/components/common/EquipmentBadge';
+import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
+import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatCard } from '@/modules/shared/components/common/StatCard';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
-import { useSites } from '@/modules/admin/queries/siteQueries';
-import { useCameras } from '@/modules/shared/queries/cameraQueries';
 import {
   useCreateOrganization,
   useDeleteOrganization,
+  useOrganization,
   useOrganizations,
   useUpdateOrganization,
   useUpdateOrganizationStatus,
 } from '@/modules/super-admin/queries/organizationQueries';
+import {
+  getOrganizationErrorMessage,
+  type UpdateOrganizationPayload,
+  type UpdateOrganizationPlacePayload,
+} from '@/modules/super-admin/services/organizationService';
 import { useDebounce } from '@/modules/shared/hooks/useDebounce';
-import type { EntityStatus, EquipmentType, Organization } from '@/modules/shared/types';
-import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
+import { useAppSelector } from '@/redux/hooks';
+import type { EntityStatus, Organization } from '@/modules/shared/types';
 import { formatDate } from '@/modules/shared/utils/formatters';
 
+const placeRowSchema = z.object({
+  placeId: z.string().optional(),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Location name must be between 2 and 100 characters')
+    .max(100, 'Location name must be between 2 and 100 characters'),
+  type: z.enum(['LIFT', 'ESCALATOR']),
+  address: z.string().trim().max(200, 'Address must be at most 200 characters'),
+  city: z.string().trim().max(200, 'City must be at most 200 characters'),
+  isActive: z.boolean(),
+  activeDevices: z.number().optional(),
+});
+
 const orgSchema = z.object({
-  name: z.string().trim().min(2, 'Organization name is required'),
-  contactPerson: z.string(),
-  phone: z.string(),
-  address: z.string(),
-  status: z.enum(['Active', 'Inactive']),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Organization name must be between 2 and 100 characters')
+    .max(100, 'Organization name must be between 2 and 100 characters'),
+  places: z
+    .array(placeRowSchema)
+    .max(200, 'A maximum of 200 places is allowed per request')
+    .superRefine((places, ctx) => {
+      const seen = new Set<string>();
+      places.forEach((place, idx) => {
+        const key = place.name.trim().toLowerCase();
+        if (!key) return;
+        if (seen.has(key)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Duplicate location names are not allowed in the same request.',
+            path: [idx, 'name'],
+          });
+        } else {
+          seen.add(key);
+        }
+      });
+    }),
 });
 
 type OrgFormValues = z.infer<typeof orgSchema>;
 
 export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?: boolean }) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const currentUser = useAppSelector((s) => s.auth.user);
+  const isSuperAdmin = currentUser?.role === 'Super Admin';
+  const detailsRoute = (orgId: string) =>
+    isSuperAdmin
+      ? ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS(orgId)
+      : ROUTES.ADMIN.ORGANIZATION_DETAILS(orgId);
+  const dashboardRoute = isSuperAdmin ? ROUTES.SUPER_ADMIN.DASHBOARD : ROUTES.ADMIN.DASHBOARD;
+
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
-  const [sortBy, setSortBy] = useState('createdAt');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  const [formOpen, setFormOpen] = useState(defaultOpenAdd);
-  const [editingOrg, setEditingOrg] = useState<Organization | null>(null);
-  const [pendingEditValues, setPendingEditValues] = useState<OrgFormValues | null>(null);
+  const [createOpen, setCreateOpen] = useState(defaultOpenAdd && isSuperAdmin);
+  const [editingOrgId, setEditingOrgId] = useState<string>('');
+  const editParam = isSuperAdmin ? (searchParams.get('edit') ?? '') : '';
+  const activeEditingOrgId = editingOrgId || editParam;
+  const [formError, setFormError] = useState<string>('');
+  const [removedState, setRemovedState] = useState<{ orgId: string; ids: string[] }>({
+    orgId: '',
+    ids: [],
+  });
+  const removedPlaceIds = removedState.orgId === activeEditingOrgId ? removedState.ids : [];
+  const [pendingEdit, setPendingEdit] = useState<{
+    id: string;
+    name: string;
+    payload: UpdateOrganizationPayload;
+  } | null>(null);
   const [togglingOrg, setTogglingOrg] = useState<Organization | null>(null);
   const [deletingOrg, setDeletingOrg] = useState<Organization | null>(null);
+  const [pendingPlaceRemoval, setPendingPlaceRemoval] = useState<{
+    index: number;
+    placeId?: string;
+    name: string;
+  } | null>(null);
+  const [blockedPlaceRemoval, setBlockedPlaceRemoval] = useState<{
+    name: string;
+    activeDevices: number;
+  } | null>(null);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useOrganizations({
@@ -65,36 +138,33 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     pageSize: 10,
     search: debouncedSearch,
     status: statusFilter,
-    sortBy,
-    sortOrder,
   });
 
-  const { data: allOrgsSummary } = useOrganizations({ page: 1, pageSize: 100, status: 'all' });
-  const { data: allSitesData } = useSites({ pageSize: 500 });
-  const { data: allCamerasData } = useCameras({ pageSize: 500 });
+  const { data: allOrgsSummary } = useOrganizations({ page: 1, pageSize: 1, status: 'all' });
+  const { data: activeOrgsSummary } = useOrganizations({
+    page: 1,
+    pageSize: 1,
+    status: 'active',
+  });
+  const { data: inactiveOrgsSummary } = useOrganizations({
+    page: 1,
+    pageSize: 1,
+    status: 'inactive',
+  });
+  const editingOrgQuery = useOrganization(isSuperAdmin ? activeEditingOrgId : '');
 
-  const allSites = allSitesData?.items ?? [];
-  const allCameras = allCamerasData?.items ?? [];
-
-  const getOrgSiteCount = (orgId: string) =>
-    allSites.filter((s) => s.organizationId === orgId).length;
-
-  const getOrgEquipmentTypes = (orgId: string): EquipmentType[] => {
-    const types = new Set<EquipmentType>();
-    allSites
-      .filter((s) => s.organizationId === orgId)
-      .forEach((s) => s.equipmentTypes?.forEach((t) => types.add(t)));
-    allCameras
-      .filter((c) => c.organizationId === orgId && c.equipmentType)
-      .forEach((c) => {
-        if (c.equipmentType) types.add(c.equipmentType);
-      });
-    return Array.from(types);
+  const clearEditParam = () => {
+    if (searchParams.has('edit')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('edit');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const totalOrganizations = allOrgsSummary?.total ?? data?.total ?? 0;
-  const activeOrganizations = (allOrgsSummary?.items ?? []).filter((o) => o.status === 'Active').length;
-  const inactiveOrganizations = totalOrganizations - activeOrganizations;
+  const activeOrganizations = activeOrgsSummary?.total ?? 0;
+  const inactiveOrganizations =
+    inactiveOrgsSummary?.total ?? Math.max(0, totalOrganizations - activeOrganizations);
 
   const createOrg = useCreateOrganization();
   const updateOrg = useUpdateOrganization();
@@ -102,82 +172,252 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   const deleteOrg = useDeleteOrganization();
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<OrgFormValues>({
     resolver: zodResolver(orgSchema),
     defaultValues: {
       name: '',
-      contactPerson: '',
-      phone: '',
-      address: '',
-      status: 'Active',
+      places: [],
     },
   });
 
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: 'places',
+  });
+
+  const watchedPlaces = useWatch({ control, name: 'places' });
+  const isEditing = Boolean(activeEditingOrgId);
+  const loadedEditOrg = editingOrgQuery.data;
+  const isEditingInactiveOrg = Boolean(isEditing && loadedEditOrg && !loadedEditOrg.isActive);
+
+  useEffect(() => {
+    if (activeEditingOrgId && editingOrgQuery.data) {
+      const org = editingOrgQuery.data;
+      reset({
+        name: org.name,
+        places: (org.places ?? []).map((p) => ({
+          placeId: p.id,
+          name: p.name,
+          type: p.type,
+          address: p.address ?? '',
+          city: p.city ?? '',
+          isActive: p.isActive,
+          activeDevices: p.activeDevices,
+        })),
+      });
+    }
+  }, [activeEditingOrgId, editingOrgQuery.data, reset]);
+
   const openCreateModal = () => {
-    setEditingOrg(null);
+    clearEditParam();
+    setFormError('');
+    setRemovedState({ orgId: '', ids: [] });
+    setEditingOrgId('');
+    setPendingEdit(null);
     reset({
       name: '',
-      contactPerson: '',
-      phone: '',
-      address: '',
-      status: 'Active',
+      places: [],
     });
-    setFormOpen(true);
+    setCreateOpen(true);
   };
 
   const openEditModal = (org: Organization) => {
-    setEditingOrg(org);
+    clearEditParam();
+    setFormError('');
+    setRemovedState({ orgId: org.id, ids: [] });
+    setCreateOpen(false);
+    setPendingEdit(null);
     reset({
       name: org.name,
-      contactPerson: org.contactPerson,
-      phone: org.phone,
-      address: org.address,
-      status: org.status,
+      places: [],
     });
-    setFormOpen(true);
+    setEditingOrgId(org.id);
+  };
+
+  const closeFormModal = () => {
+    clearEditParam();
+    setCreateOpen(false);
+    setEditingOrgId('');
+    setPendingEdit(null);
+    setPendingPlaceRemoval(null);
+    setBlockedPlaceRemoval(null);
+    setFormError('');
+    setRemovedState({ orgId: '', ids: [] });
+  };
+
+  const handleRemovePlaceRow = (index: number, placeId?: string) => {
+    if (placeId && activeEditingOrgId) {
+      setRemovedState((prev) => {
+        const currentIds = prev.orgId === activeEditingOrgId ? prev.ids : [];
+        return {
+          orgId: activeEditingOrgId,
+          ids: currentIds.includes(placeId) ? currentIds : [...currentIds, placeId],
+        };
+      });
+    }
+    remove(index);
   };
 
   const onSubmit = async (values: OrgFormValues) => {
-    if (editingOrg) {
-      setPendingEditValues(values);
+    setFormError('');
+
+    if (isEditing) {
+      if (!loadedEditOrg) return;
+
+      const payload: UpdateOrganizationPayload = {};
+      const trimmedName = values.name.trim();
+      if (trimmedName !== loadedEditOrg.name) {
+        payload.name = trimmedName;
+      }
+
+      const existingMap = new Map((loadedEditOrg.places ?? []).map((p) => [p.id, p]));
+      const changedOrNewPlaces: UpdateOrganizationPlacePayload[] = [];
+
+      for (const row of values.places) {
+        if (!row.placeId) {
+          changedOrNewPlaces.push({
+            name: row.name.trim(),
+            type: row.type,
+            address: row.address.trim() || null,
+            city: row.city.trim() || null,
+          });
+          continue;
+        }
+
+        const orig = existingMap.get(row.placeId);
+        if (!orig) continue;
+
+        const patch: UpdateOrganizationPlacePayload = { id: row.placeId };
+        let modified = false;
+
+        if (row.name.trim() !== orig.name) {
+          patch.name = row.name.trim();
+          modified = true;
+        }
+        if (row.type !== orig.type) {
+          patch.type = row.type;
+          modified = true;
+        }
+        const nextAddress = row.address.trim() || null;
+        if (nextAddress !== (orig.address ?? null)) {
+          patch.address = nextAddress;
+          modified = true;
+        }
+        const nextCity = row.city.trim() || null;
+        if (nextCity !== (orig.city ?? null)) {
+          patch.city = nextCity;
+          modified = true;
+        }
+        if (row.isActive !== orig.isActive) {
+          patch.isActive = row.isActive;
+          modified = true;
+        }
+
+        if (modified) {
+          changedOrNewPlaces.push(patch);
+        }
+      }
+
+      if (changedOrNewPlaces.length > 0) {
+        payload.places = changedOrNewPlaces;
+      }
+      if (removedPlaceIds.length > 0) {
+        payload.removePlaceIds = removedPlaceIds;
+      }
+
+      if (
+        payload.name === undefined &&
+        payload.places === undefined &&
+        payload.removePlaceIds === undefined
+      ) {
+        toast.info('No changes to save.');
+        return;
+      }
+
+      setPendingEdit({
+        id: loadedEditOrg.id,
+        name: trimmedName,
+        payload,
+      });
       return;
     }
+
+    if (createOrg.isPending) return;
     try {
-      await createOrg.mutateAsync({ name: values.name });
-      setFormOpen(false);
+      await createOrg.mutateAsync({
+        name: values.name.trim(),
+        places:
+          values.places.length > 0
+            ? values.places.map((p) => ({
+                name: p.name.trim(),
+                type: p.type,
+                address: p.address.trim() || null,
+                city: p.city.trim() || null,
+                isActive: true,
+              }))
+            : undefined,
+      });
+      closeFormModal();
       setSuccessInfo({
         title: 'Organization Created',
-        message: `"${values.name}" has been created successfully.`,
+        message: `"${values.name.trim()}" has been created successfully.`,
       });
     } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Failed to save organization.'));
+      const msg = getOrganizationErrorMessage(err, 'Failed to create organization.');
+      setFormError(msg);
+      toast.error(msg);
     }
   };
 
   const confirmEdit = async () => {
-    if (!editingOrg || !pendingEditValues) return;
+    if (!pendingEdit || updateOrg.isPending) return;
     try {
       await updateOrg.mutateAsync({
-        id: editingOrg.id,
-        payload: { name: pendingEditValues.name },
+        id: pendingEdit.id,
+        payload: pendingEdit.payload,
       });
-      setPendingEditValues(null);
-      setFormOpen(false);
+      const updatedName = pendingEdit.name;
+      closeFormModal();
       setSuccessInfo({
         title: 'Organization Updated',
-        message: `"${pendingEditValues.name}" has been updated successfully.`,
+        message: `"${updatedName}" has been updated successfully.`,
       });
     } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Failed to save organization.'));
+      const msg = getOrganizationErrorMessage(err, 'Failed to update organization.');
+      const attemptedRemovals = pendingEdit.payload.removePlaceIds?.map(String) ?? [];
+      if (attemptedRemovals.length > 0 && loadedEditOrg?.places) {
+        const presentIds = new Set(
+          (watchedPlaces ?? []).map((p) => p.placeId).filter((id): id is string => Boolean(id))
+        );
+        for (const place of loadedEditOrg.places) {
+          if (attemptedRemovals.includes(place.id) && !presentIds.has(place.id)) {
+            append({
+              placeId: place.id,
+              name: place.name,
+              type: place.type,
+              address: place.address ?? '',
+              city: place.city ?? '',
+              isActive: place.isActive,
+              activeDevices: place.activeDevices,
+            });
+          }
+        }
+        setRemovedState({ orgId: activeEditingOrgId, ids: [] });
+      }
+      setPendingEdit(null);
+      setFormError(msg);
+      toast.error(msg);
     }
   };
 
   const confirmToggleStatus = async () => {
-    if (!togglingOrg) return;
+    if (!togglingOrg || updateOrgStatus.isPending) return;
     const nextIsActive = togglingOrg.status !== 'Active';
     const nextStatus: EntityStatus = nextIsActive ? 'Active' : 'Inactive';
     try {
@@ -189,31 +429,24 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         message: `"${orgName}" is now ${nextStatus}.`,
       });
     } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Unable to update organization status.'));
+      setTogglingOrg(null);
+      toast.error(getOrganizationErrorMessage(err, 'Unable to update organization status.'));
     }
   };
 
-  const handleDelete = async () => {
-    if (!deletingOrg) return;
+  const confirmDeleteOrg = async () => {
+    if (!deletingOrg || deleteOrg.isPending) return;
     try {
       await deleteOrg.mutateAsync(deletingOrg.id);
       const orgName = deletingOrg.name;
       setDeletingOrg(null);
       setSuccessInfo({
         title: 'Organization Deleted',
-        message: `"${orgName}" has been deleted.`,
+        message: `"${orgName}" has been deleted permanently.`,
       });
     } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Failed to delete organization.'));
-    }
-  };
-
-  const handleSort = (key: string) => {
-    if (sortBy === key) {
-      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortBy(key);
-      setSortOrder('asc');
+      setDeletingOrg(null);
+      toast.error(getOrganizationErrorMessage(err, 'Unable to delete organization.'));
     }
   };
 
@@ -221,64 +454,35 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     {
       key: 'name',
       header: 'Organization',
-      sortable: true,
       render: (org) => (
         <div className="flex items-center gap-2.5">
           <div>
             <p className="font-semibold text-slate-900">{org.name}</p>
-            <p className="text-xs text-slate-500">{org.id}</p>
           </div>
         </div>
       ),
     },
     {
-      key: 'contactPerson',
-      header: 'Contact Person',
-      sortable: true,
-      render: (org) => (
-        <p className="text-sm text-slate-900">{org.contactPerson}</p>
-      ),
-    },
-    {
-      key: 'phone',
-      header: 'Phone',
-      render: (org) => <span className="text-xs text-slate-600">{org.phone}</span>,
-    },
-    {
-      key: 'sites',
-      header: 'Sites',
+      key: 'placesCount',
+      header: 'Locations',
       render: (org) => {
-        const count = getOrgSiteCount(org.id);
+        const count = org.placesCount ?? org.places?.length ?? 0;
         return (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-            {count} {count === 1 ? 'Site' : 'Sites'}
+          <span className="inline-flex items-center gap-1 text-[15px] font-medium text-slate-700">
+            {count} {count === 1 ? 'Location' : 'Locations'}
           </span>
-        );
-      },
-    },
-    {
-      key: 'equipment',
-      header: 'Equipment',
-      render: (org) => {
-        const eqTypes = getOrgEquipmentTypes(org.id);
-        return eqTypes.length > 0 ? (
-          <EquipmentBadge equipmentTypes={eqTypes} />
-        ) : (
-          <span className="text-xs text-slate-400">None</span>
         );
       },
     },
     {
       key: 'status',
       header: 'Status',
-      sortable: true,
       render: (org) => <StatusBadge status={org.status} />,
     },
     {
       key: 'createdAt',
       header: 'Created',
-      sortable: true,
-      render: (org) => <span className="text-xs text-slate-500">{formatDate(org.createdAt)}</span>,
+      render: (org) => <span className="text-[14px] text-slate-600">{formatDate(org.createdAt)}</span>,
     },
     {
       key: 'actions',
@@ -289,49 +493,59 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
             variant="ghost"
             size="icon"
             title="View details"
-            onClick={() => navigate(ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS(org.id))}
+            onClick={() => navigate(detailsRoute(org.id))}
           >
             <Eye className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" title="Edit" onClick={() => openEditModal(org)}>
-            <Edit className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title={org.status === 'Active' ? 'Deactivate' : 'Activate'}
-            onClick={() => setTogglingOrg(org)}
-          >
-            <Power className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Delete"
-            className="text-red-600 hover:bg-red-50 hover:text-red-700"
-            onClick={() => setDeletingOrg(org)}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          {isSuperAdmin && (
+            <>
+              <Button variant="ghost" size="icon" title="Edit" onClick={() => openEditModal(org)}>
+                <Edit className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                title={org.status === 'Active' ? 'Deactivate' : 'Activate'}
+                disabled={updateOrgStatus.isPending}
+                onClick={() => setTogglingOrg(org)}
+              >
+                <Power className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                title="Delete organization"
+                aria-label={`Delete ${org.name}`}
+                disabled={deleteOrg.isPending}
+                onClick={() => setDeletingOrg(org)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </>
+          )}
         </div>
       ),
     },
   ];
 
+  const modalOpen = isSuperAdmin && (createOpen || isEditing);
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="Organization Management"
-        description="Create, edit, and manage customer organizations and platform access."
         breadcrumbs={[
-          { label: 'Dashboard', to: ROUTES.SUPER_ADMIN.DASHBOARD },
+          { label: 'Dashboard', to: dashboardRoute },
           { label: 'Organizations' },
         ]}
         actions={
-          <Button onClick={openCreateModal}>
-            <Plus className="h-4 w-4" />
-            Add Organization
-          </Button>
+          isSuperAdmin ? (
+            <Button onClick={openCreateModal}>
+              <Plus className="h-4 w-4" />
+              Add Organization
+            </Button>
+          ) : undefined
         }
       />
 
@@ -340,14 +554,12 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         <StatCard
           title="Total Organizations"
           value={totalOrganizations}
-          subtitle={`${activeOrganizations} active`}
           icon={<Building2 className="h-5 w-5" />}
           accentColor="primary"
         />
         <StatCard
           title="Inactive Organizations"
           value={inactiveOrganizations}
-          subtitle="Suspended or pending setup"
           icon={<MapPin className="h-5 w-5" />}
           accentColor="warning"
         />
@@ -360,7 +572,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search organizations by name or contact..."
+          placeholder="Search organizations by name..."
           className="w-full sm:max-w-sm"
         />
         <FilterDropdown
@@ -384,11 +596,8 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         keyExtractor={(o) => o.id}
         isLoading={isLoading}
         isError={isError}
-        errorMessage={getReadableErrorMessage(error, 'Unable to load organizations.')}
+        errorMessage={getOrganizationErrorMessage(error, 'Unable to load organizations.')}
         onRetry={() => void refetch()}
-        sortBy={sortBy}
-        sortOrder={sortOrder}
-        onSort={handleSort}
         page={data?.page ?? page}
         pageSize={data?.pageSize ?? 10}
         total={data?.total ?? 0}
@@ -397,72 +606,252 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         emptyTitle={
           debouncedSearch ? 'No organizations match your search' : 'No organizations found'
         }
-        onRowClick={(o) => navigate(ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS(o.id))}
+        onRowClick={(o) => navigate(detailsRoute(o.id))}
       />
 
-      {/* Add / Edit Dialog */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent>
+      {/* Create / Edit Organization & Locations Modal */}
+      <Dialog open={modalOpen} onOpenChange={(open) => !open && closeFormModal()}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingOrg ? 'Edit Organization' : 'Add Organization'}</DialogTitle>
+            <DialogTitle>{isEditing ? 'Edit Organization' : 'Add Organization'}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="org-name">Organization Name</Label>
-              <Input id="org-name" {...register('name')} />
-              {errors.name && <p className="text-xs text-red-600">{errors.name.message}</p>}
-            </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="org-contact">Contact Person</Label>
-                <Input id="org-contact" {...register('contactPerson')} />
-                {errors.contactPerson && (
-                  <p className="text-xs text-red-600">{errors.contactPerson.message}</p>
+          {isEditing && editingOrgQuery.isLoading ? (
+            <LoadingSkeleton rows={4} />
+          ) : isEditing && (editingOrgQuery.isError || !loadedEditOrg) ? (
+            <ErrorState
+              message={getOrganizationErrorMessage(
+                editingOrgQuery.error,
+                'Unable to load organization details.'
+              )}
+              onRetry={() => void editingOrgQuery.refetch()}
+            />
+          ) : (
+            <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" className="space-y-4">
+              <div className="collapse-panel" data-open={Boolean(formError)}>
+                <div className="collapse-panel-inner">
+                  {formError && (
+                    <div className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                      {formError}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="org-name">Organization Name</Label>
+                <Input
+                  id="org-name"
+                  placeholder="e.g. Central Mall"
+                  {...register('name')}
+                />
+                {errors.name && <p className="!mt-1 text-xs text-red-600">{errors.name.message}</p>}
+              </div>
+
+              <div className="space-y-4 border-t border-[#E2E8F0] pt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <Label>Locations</Label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isEditingInactiveOrg || fields.length >= 200}
+                    title={
+                      isEditingInactiveOrg
+                        ? 'Cannot add locations to a deactivated organization'
+                        : undefined
+                    }
+                    onClick={() =>
+                      append({
+                        name: '',
+                        type: 'LIFT',
+                        address: '',
+                        city: '',
+                        isActive: true,
+                      })
+                    }
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Location
+                  </Button>
+                </div>
+
+                <div className="collapse-panel" data-open={isEditingInactiveOrg}>
+                  <div className="collapse-panel-inner">
+                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+                      This organization is deactivated. You can update existing details, but new
+                      locations cannot be added until it is reactivated.
+                    </p>
+                  </div>
+                </div>
+
+                {fields.length === 0 ? (
+                  <p className="rounded-[8px] border border-dashed border-[#E2E8F0] px-3 py-4 text-center text-xs text-slate-400">
+                    No locations added yet. Click &quot;Add Location&quot; to add one.
+                  </p>
+                ) : (
+                  <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
+                    {fields.map((field, index) => {
+                      const rowValue = watchedPlaces?.[index];
+                      const isExistingPlace = Boolean(rowValue?.placeId);
+                      const hasActiveDevices = (rowValue?.activeDevices ?? 0) > 0;
+                      const rowErrors = errors.places?.[index];
+
+                      return (
+                        <div
+                          key={field.id}
+                          className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4 animate-card-enter"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-700">
+                              Location {index + 1}
+                            </span>
+                            <div className="flex items-center gap-3">
+                              {isExistingPlace && (
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs text-slate-600">Active</span>
+                                  <Switch
+                                    checked={Boolean(rowValue?.isActive)}
+                                    disabled={hasActiveDevices}
+                                    onCheckedChange={(checked) =>
+                                      setValue(`places.${index}.isActive`, checked, {
+                                        shouldDirty: true,
+                                      })
+                                    }
+                                    aria-label={`Toggle active state for location ${index + 1}`}
+                                  />
+                                </div>
+                              )}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className={
+                                  isExistingPlace && hasActiveDevices
+                                    ? 'h-7 w-7 text-amber-600 hover:bg-amber-50 hover:text-amber-700'
+                                    : 'h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700'
+                                }
+                                title={
+                                  isExistingPlace && hasActiveDevices
+                                    ? 'Return the assigned device(s) before deleting this location'
+                                    : 'Delete location'
+                                }
+                                aria-label={`Delete location ${index + 1}`}
+                                onClick={() => {
+                                  const displayName =
+                                    rowValue?.name?.trim() || `Location ${index + 1}`;
+                                  if (isExistingPlace && hasActiveDevices) {
+                                    setBlockedPlaceRemoval({
+                                      name: displayName,
+                                      activeDevices: rowValue?.activeDevices ?? 1,
+                                    });
+                                  } else {
+                                    setPendingPlaceRemoval({
+                                      index,
+                                      placeId: rowValue?.placeId,
+                                      name: displayName,
+                                    });
+                                  }
+                                }}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                              <Label className="text-xs">Location Name</Label>
+                              <Input
+                                placeholder="e.g. Atrium Lift 1"
+                                {...register(`places.${index}.name`)}
+                              />
+                              {rowErrors?.name && (
+                                <p className="!mt-1 text-xs text-red-600">{rowErrors.name.message}</p>
+                              )}
+                            </div>
+
+                            <div className="space-y-2">
+                              <Label className="text-xs">Type</Label>
+                              <Select
+                                disabled={hasActiveDevices}
+                                options={[
+                                  { label: 'Lift', value: 'LIFT' },
+                                  { label: 'Escalator', value: 'ESCALATOR' },
+                                ]}
+                                {...register(`places.${index}.type`)}
+                              />
+                              {rowErrors?.type && (
+                                <p className="!mt-1 text-xs text-red-600">{rowErrors.type.message}</p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                              <Label className="text-xs">Address</Label>
+                              <Input
+                                placeholder="e.g. Main Concourse"
+                                {...register(`places.${index}.address`)}
+                              />
+                              {rowErrors?.address && (
+                                <p className="!mt-1 text-xs text-red-600">{rowErrors.address.message}</p>
+                              )}
+                            </div>
+
+                            <div className="space-y-2">
+                              <Label className="text-xs">City</Label>
+                              <Input
+                                placeholder="e.g. Metropolis"
+                                {...register(`places.${index}.city`)}
+                              />
+                              {rowErrors?.city && (
+                                <p className="!mt-1 text-xs text-red-600">{rowErrors.city.message}</p>
+                              )}
+                            </div>
+                          </div>
+
+                          {hasActiveDevices && (
+                            <p className="text-xs font-medium text-amber-800">
+                              A device is currently assigned ({rowValue?.activeDevices} active).
+                              Return the device first before deleting or deactivating this location.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="org-phone">Phone</Label>
-                <Input id="org-phone" {...register('phone')} />
-                {errors.phone && <p className="text-xs text-red-600">{errors.phone.message}</p>}
-              </div>
-            </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="org-address">Address</Label>
-              <Input id="org-address" placeholder="Enter address" {...register('address')} />
-              {errors.address && <p className="text-xs text-red-600">{errors.address.message}</p>}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="org-status">Status</Label>
-              <Select
-                id="org-status"
-                options={[
-                  { label: 'Active', value: 'Active' },
-                  { label: 'Inactive', value: 'Inactive' },
-                ]}
-                {...register('status')}
-              />
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={createOrg.isPending || updateOrg.isPending}>
-                {editingOrg ? 'Save Changes' : 'Create Organization'}
-              </Button>
-            </DialogFooter>
-          </form>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={closeFormModal}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={createOrg.isPending || updateOrg.isPending}>
+                  {isEditing
+                    ? updateOrg.isPending
+                      ? 'Saving...'
+                      : 'Save Changes'
+                    : createOrg.isPending
+                    ? 'Creating...'
+                    : 'Create Organization'}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
 
       <ConfirmDialog
-        open={Boolean(pendingEditValues)}
-        onOpenChange={(open) => !open && setPendingEditValues(null)}
+        open={Boolean(pendingEdit)}
+        onOpenChange={(open) => !open && setPendingEdit(null)}
         title="Confirm Organization Update"
-        description={`Are you sure you want to save changes to "${editingOrg?.name}"?`}
+        description={
+          pendingEdit?.payload.removePlaceIds?.length
+            ? `Save changes to "${pendingEdit.name}" and permanently remove ${pendingEdit.payload.removePlaceIds.length} unused location(s)?`
+            : `Are you sure you want to save changes to "${pendingEdit?.name}"?`
+        }
         confirmLabel="Save Changes"
         variant="warning"
         isLoading={updateOrg.isPending}
@@ -473,9 +862,11 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         open={Boolean(togglingOrg)}
         onOpenChange={(open) => !open && setTogglingOrg(null)}
         title="Confirm Status Change"
-        description={`Are you sure you want to ${
-          togglingOrg?.status === 'Active' ? 'deactivate' : 'activate'
-        } "${togglingOrg?.name}"?`}
+        description={
+          togglingOrg?.status === 'Active'
+            ? `Are you sure you want to deactivate "${togglingOrg?.name}"? Users of this organization will not be able to sign in.`
+            : `Are you sure you want to activate "${togglingOrg?.name}"?`
+        }
         confirmLabel={togglingOrg?.status === 'Active' ? 'Deactivate' : 'Activate'}
         variant="warning"
         isLoading={updateOrgStatus.isPending}
@@ -486,10 +877,44 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         open={Boolean(deletingOrg)}
         onOpenChange={(open) => !open && setDeletingOrg(null)}
         title="Delete Organization"
-        description={`Are you sure you want to delete "${deletingOrg?.name}"? This action cannot be undone.`}
+        description={`Permanently delete "${deletingOrg?.name}" and any unused locations? This cannot be undone.`}
         confirmLabel="Delete"
+        variant="destructive"
         isLoading={deleteOrg.isPending}
-        onConfirm={handleDelete}
+        onConfirm={confirmDeleteOrg}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingPlaceRemoval)}
+        onOpenChange={(open) => !open && setPendingPlaceRemoval(null)}
+        title="Delete Location"
+        description={
+          pendingPlaceRemoval?.placeId
+            ? `Are you sure you want to delete "${pendingPlaceRemoval.name}"? This will be permanently deleted when you save changes.`
+            : `Are you sure you want to delete "${pendingPlaceRemoval?.name}"?`
+        }
+        confirmLabel="Delete"
+        variant="destructive"
+        onConfirm={() => {
+          if (pendingPlaceRemoval) {
+            handleRemovePlaceRow(pendingPlaceRemoval.index, pendingPlaceRemoval.placeId);
+          }
+          setPendingPlaceRemoval(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(blockedPlaceRemoval)}
+        onOpenChange={(open) => !open && setBlockedPlaceRemoval(null)}
+        title="Cannot Delete Location"
+        description={
+          blockedPlaceRemoval
+            ? `"${blockedPlaceRemoval.name}" currently has ${blockedPlaceRemoval.activeDevices} device${blockedPlaceRemoval.activeDevices === 1 ? '' : 's'} assigned. Return the device${blockedPlaceRemoval.activeDevices === 1 ? '' : 's'} first, then try deleting this location.`
+            : ''
+        }
+        confirmLabel="OK"
+        variant="warning"
+        onConfirm={() => setBlockedPlaceRemoval(null)}
       />
 
       <SuccessDialog

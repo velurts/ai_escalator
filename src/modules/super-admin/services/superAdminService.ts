@@ -12,8 +12,13 @@ interface BackendSuperAdmin {
   id: number | string;
   name: string;
   username: string;
+  password?: string;
   role?: string;
   orgId?: number | string | null;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
   isActive?: boolean;
   lastLoginAt?: string | null;
   createdAt?: string;
@@ -41,11 +46,19 @@ export interface CreateSuperAdminPayload {
   name: string;
   username: string;
   password: string;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
 }
 
 export interface UpdateSuperAdminPayload {
   name?: string;
   username?: string;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
 }
 
 export interface UpdateSuperAdminStatusPayload {
@@ -60,8 +73,13 @@ function mapBackendSuperAdmin(raw: BackendSuperAdmin): SuperAdmin {
     id: String(raw.id),
     name: raw.name,
     username: raw.username,
+    password: raw.password,
     role: raw.role ?? 'SUPER_ADMIN',
     orgId: raw.orgId !== null && raw.orgId !== undefined ? String(raw.orgId) : null,
+    emails: Array.isArray(raw.emails) ? raw.emails : [],
+    mobile: raw.mobile ?? null,
+    emailNotificationEnabled: Boolean(raw.emailNotificationEnabled),
+    smsNotificationEnabled: Boolean(raw.smsNotificationEnabled),
     isActive,
     status,
     lastLoginAt: raw.lastLoginAt ?? null,
@@ -132,13 +150,22 @@ export const superAdminService = {
   },
 
   async createSuperAdmin(payload: CreateSuperAdminPayload): Promise<SuperAdmin> {
+    const body: Record<string, unknown> = {
+      name: payload.name.trim(),
+      username: payload.username.trim().toLowerCase(),
+      password: payload.password, // Do not trim password
+    };
+    if (payload.emails !== undefined) body.emails = payload.emails;
+    if (payload.mobile !== undefined) body.mobile = payload.mobile;
+    if (payload.emailNotificationEnabled !== undefined) {
+      body.emailNotificationEnabled = payload.emailNotificationEnabled;
+    }
+    if (payload.smsNotificationEnabled !== undefined) {
+      body.smsNotificationEnabled = payload.smsNotificationEnabled;
+    }
     const res = await apiClient.post<APIResponse<BackendSuperAdmin>>(
       API_CONFIG.endpoints.SUPER_ADMINS.create,
-      {
-        name: payload.name.trim(),
-        username: payload.username.trim().toLowerCase(),
-        password: payload.password, // Do not trim password
-      }
+      body
     );
     return mapBackendSuperAdmin(res.data.data);
   },
@@ -147,6 +174,14 @@ export const superAdminService = {
     const body: UpdateSuperAdminPayload = {};
     if (payload.name !== undefined) body.name = payload.name.trim();
     if (payload.username !== undefined) body.username = payload.username.trim().toLowerCase();
+    if (payload.emails !== undefined) body.emails = payload.emails;
+    if (payload.mobile !== undefined) body.mobile = payload.mobile;
+    if (payload.emailNotificationEnabled !== undefined) {
+      body.emailNotificationEnabled = payload.emailNotificationEnabled;
+    }
+    if (payload.smsNotificationEnabled !== undefined) {
+      body.smsNotificationEnabled = payload.smsNotificationEnabled;
+    }
 
     const res = await apiClient.patch<APIResponse<BackendSuperAdmin>>(
       API_CONFIG.endpoints.SUPER_ADMINS.update(id),
@@ -164,5 +199,12 @@ export const superAdminService = {
       { isActive: Boolean(payload.isActive) }
     );
     return mapBackendSuperAdmin(res.data.data);
+  },
+
+  async deleteSuperAdmin(id: string): Promise<{ id: string }> {
+    const res = await apiClient.delete<APIResponse<{ id: number | string }>>(
+      API_CONFIG.endpoints.SUPER_ADMINS.remove(id)
+    );
+    return { id: String(res.data.data?.id ?? id) };
   },
 };

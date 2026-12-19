@@ -27,14 +27,14 @@ export function SuccessDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm text-center">
-        <DialogHeader className="items-center space-y-3 pt-2">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-[#16A36A] ring-4 ring-emerald-50/70">
+        <DialogHeader className="items-center space-y-3 pr-0 pt-1">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-[#16A36A] ring-4 ring-emerald-50/70 animate-pop-in">
             <CheckCircle2 className="h-6 w-6" />
           </div>
           <DialogTitle className="text-lg font-bold text-[#0E2F28]">{title}</DialogTitle>
           <DialogDescription className="text-sm text-slate-600">{message}</DialogDescription>
         </DialogHeader>
-        <DialogFooter className="mt-2 sm:justify-center">
+        <DialogFooter className="sm:justify-center">
           <Button
             type="button"
             onClick={() => onOpenChange(false)}

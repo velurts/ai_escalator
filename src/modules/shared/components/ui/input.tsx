@@ -19,7 +19,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
             : style
         }
         className={cn(
-          'flex h-9 w-full rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-1 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123B32]/30 focus-visible:border-[#123B32] disabled:cursor-not-allowed disabled:opacity-50',
+          'flex h-10 w-full rounded-[8px] border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-medium text-slate-900 placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123B32]/30 focus-visible:border-[#123B32] disabled:cursor-not-allowed disabled:opacity-50',
           className
         )}
         ref={ref}

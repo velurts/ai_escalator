@@ -1,6 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Building2, Edit, Eye, EyeOff, Plus, Power, Shield } from 'lucide-react';
+import {
+  Building2,
+  Edit,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Mail,
+  MessageSquare,
+  Plus,
+  Power,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -14,6 +26,7 @@ import {
 } from '@/modules/shared/components/ui/dialog';
 import { Input } from '@/modules/shared/components/ui/input';
 import { Label } from '@/modules/shared/components/ui/label';
+import { Switch } from '@/modules/shared/components/ui/switch';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
@@ -23,21 +36,30 @@ import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { useDebounce } from '@/modules/shared/hooks/useDebounce';
+import { useResetUserPassword } from '@/modules/shared/queries/userQueries';
+import { getUserErrorMessage } from '@/modules/shared/services/userService';
 import {
   useAdmin,
   useAdmins,
   useCreateAdmin,
+  useDeleteAdmin,
   useUpdateAdmin,
   useUpdateAdminOrganizations,
   useUpdateAdminStatus,
 } from '@/modules/super-admin/queries/adminQueries';
-import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
-import { getAdminErrorMessage } from '@/modules/super-admin/services/adminService';
+import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
+import {
+  getAdminErrorMessage,
+  type UpdateAdminPayload,
+} from '@/modules/super-admin/services/adminService';
 import type { AdminAccount } from '@/modules/shared/types';
+import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
 import { formatDate, formatDateTime } from '@/modules/shared/utils/formatters';
 import { useAppSelector } from '@/redux/hooks';
 
 const USERNAME_REGEX = /^[a-z0-9._-]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MOBILE_REGEX = /^\+?\d{10,15}$/;
 
 const createSchema = z.object({
   name: z
@@ -83,8 +105,46 @@ const editSchema = z
     message: 'At least one field must be provided',
   });
 
+const resetPasswordSchema = z
+  .object({
+    newPassword: z
+      .string()
+      .min(6, 'Password must be between 6 and 64 characters')
+      .max(64, 'Password must be between 6 and 64 characters'),
+    confirmPassword: z.string().min(1, 'Please confirm the new password'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 type CreateValues = z.infer<typeof createSchema>;
 type EditValues = z.infer<typeof editSchema>;
+type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+
+interface NotificationDraft {
+  emails: string[];
+  emailInput: string;
+  emailError: string;
+  mobile: string;
+  mobileError: string;
+  emailNotificationEnabled: boolean;
+  smsNotificationEnabled: boolean;
+  emailSwitchError: string;
+  smsSwitchError: string;
+}
+
+const emptyNotificationDraft: NotificationDraft = {
+  emails: [],
+  emailInput: '',
+  emailError: '',
+  mobile: '',
+  mobileError: '',
+  emailNotificationEnabled: false,
+  smsNotificationEnabled: false,
+  emailSwitchError: '',
+  smsSwitchError: '',
+};
 
 export function AdminsTab() {
   const currentUser = useAppSelector((s) => s.auth.user);
@@ -98,9 +158,15 @@ export function AdminsTab() {
   const [createOrgIds, setCreateOrgIds] = useState<string[]>([]);
   const [createOrgError, setCreateOrgError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [createNotif, setCreateNotif] = useState<NotificationDraft>(emptyNotificationDraft);
 
-  const [editingAdmin, setEditingAdmin] = useState<AdminAccount | null>(null);
-  const [pendingEdit, setPendingEdit] = useState<EditValues | null>(null);
+  const [editingAdminId, setEditingAdminId] = useState('');
+  const [editNotif, setEditNotif] = useState<NotificationDraft>(emptyNotificationDraft);
+  const [pendingEdit, setPendingEdit] = useState<{
+    id: string;
+    name: string;
+    payload: UpdateAdminPayload;
+  } | null>(null);
 
   const [orgModalAdminId, setOrgModalAdminId] = useState('');
   const [orgModalAdminName, setOrgModalAdminName] = useState('');
@@ -108,8 +174,10 @@ export function AdminsTab() {
   const [selectedOrgIds, setSelectedOrgIds] = useState<string[]>([]);
   const [confirmOrgReplaceOpen, setConfirmOrgReplaceOpen] = useState(false);
 
-  const [detailId, setDetailId] = useState('');
   const [togglingAdmin, setTogglingAdmin] = useState<AdminAccount | null>(null);
+  const [deletingAdmin, setDeletingAdmin] = useState<AdminAccount | null>(null);
+  const [resetPasswordAdmin, setResetPasswordAdmin] = useState<AdminAccount | null>(null);
+  const [showResetPassword, setShowResetPassword] = useState(false);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useAdmins({
@@ -119,20 +187,19 @@ export function AdminsTab() {
     status: statusFilter === 'ALL' ? 'all' : statusFilter,
   });
 
-  const { data: orgsData, isLoading: orgsLoading } = useOrganizations({
-    page: 1,
-    pageSize: 100,
+  const { data: orgs = [], isLoading: orgsLoading } = useAllOrganizations({
     status: 'all',
   });
-  const orgs = orgsData?.items ?? [];
 
-  const detailQuery = useAdmin(detailId);
+  const editQuery = useAdmin(editingAdminId);
   const orgModalAdminQuery = useAdmin(orgModalAdminId);
 
   const createMutation = useCreateAdmin();
   const updateMutation = useUpdateAdmin();
   const updateOrgsMutation = useUpdateAdminOrganizations();
   const statusMutation = useUpdateAdminStatus();
+  const deleteMutation = useDeleteAdmin();
+  const resetPasswordMutation = useResetUserPassword();
 
   const createForm = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
@@ -144,17 +211,81 @@ export function AdminsTab() {
     defaultValues: { name: '', username: '' },
   });
 
+  const resetPasswordForm = useForm<ResetPasswordValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: { newPassword: '', confirmPassword: '' },
+  });
+
+  useEffect(() => {
+    if (editingAdminId && editQuery.data) {
+      const admin = editQuery.data;
+      editForm.reset({ name: admin.name, username: admin.username });
+    }
+  }, [editingAdminId, editQuery.data, editForm]);
+
+  const addEmailToDraft = (
+    setter: React.Dispatch<React.SetStateAction<NotificationDraft>>,
+    draft: NotificationDraft
+  ) => {
+    const cleaned = draft.emailInput.trim().toLowerCase();
+    if (!cleaned) return;
+    if (cleaned.length > 254 || !EMAIL_REGEX.test(cleaned)) {
+      setter((prev) => ({ ...prev, emailError: 'Enter a valid email address (max 254 chars).' }));
+      return;
+    }
+    if (draft.emails.includes(cleaned)) {
+      setter((prev) => ({ ...prev, emailError: 'This email is already added.' }));
+      return;
+    }
+    if (draft.emails.length >= 5) {
+      setter((prev) => ({ ...prev, emailError: 'A maximum of 5 emails is allowed.' }));
+      return;
+    }
+    setter((prev) => ({
+      ...prev,
+      emails: [...prev.emails, cleaned],
+      emailInput: '',
+      emailError: '',
+      emailSwitchError: '',
+    }));
+  };
+
+  const removeEmailFromDraft = (
+    setter: React.Dispatch<React.SetStateAction<NotificationDraft>>,
+    email: string
+  ) => {
+    setter((prev) => ({
+      ...prev,
+      emails: prev.emails.filter((e) => e !== email),
+      emailError: '',
+      emailSwitchError: '',
+    }));
+  };
+
   const openCreateModal = () => {
     createForm.reset({ name: '', username: '', password: '' });
     setCreateOrgIds([]);
     setCreateOrgError('');
     setShowPassword(false);
+    setCreateNotif(emptyNotificationDraft);
     setCreateOpen(true);
   };
 
   const openEditModal = (admin: AdminAccount) => {
-    setEditingAdmin(admin);
+    setPendingEdit(null);
     editForm.reset({ name: admin.name, username: admin.username });
+    setEditNotif({
+      emails: admin.emails ?? [],
+      emailInput: '',
+      emailError: '',
+      mobile: admin.mobile ?? '',
+      mobileError: '',
+      emailNotificationEnabled: Boolean(admin.emailNotificationEnabled),
+      smsNotificationEnabled: Boolean(admin.smsNotificationEnabled),
+      emailSwitchError: '',
+      smsSwitchError: '',
+    });
+    setEditingAdminId(admin.id);
   };
 
   const openManageOrgsModal = (admin: AdminAccount) => {
@@ -163,6 +294,16 @@ export function AdminsTab() {
     setOrgModalAdminName(admin.name);
     setInitialOrgIds(existingIds);
     setSelectedOrgIds(existingIds);
+  };
+
+  const openResetPasswordModal = (admin: AdminAccount) => {
+    if (currentUser?.id === admin.id) {
+      toast.info('Use Change Password from your profile menu to update your own password.');
+      return;
+    }
+    setShowResetPassword(false);
+    resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
+    setResetPasswordAdmin(admin);
   };
 
   const toggleCreateOrgId = (orgId: string, isActive: boolean) => {
@@ -176,7 +317,6 @@ export function AdminsTab() {
   const toggleManageOrgId = (orgId: string, isOrgActive: boolean) => {
     const isAlreadyAssigned = initialOrgIds.includes(orgId);
     const isChecked = selectedOrgIds.includes(orgId);
-    // Prevent newly assigning an inactive organization
     if (!isChecked && !isOrgActive && !isAlreadyAssigned) {
       toast.error('Inactive organizations cannot be newly assigned.');
       return;
@@ -186,18 +326,61 @@ export function AdminsTab() {
     );
   };
 
+  const validateNotificationDraft = (
+    draft: NotificationDraft,
+    setter: React.Dispatch<React.SetStateAction<NotificationDraft>>
+  ): { valid: boolean; cleanedMobile: string | null } => {
+    let valid = true;
+    const strippedMobile = draft.mobile.replace(/[\s-]+/g, '').trim();
+    if (strippedMobile && !MOBILE_REGEX.test(strippedMobile)) {
+      setter((prev) => ({
+        ...prev,
+        mobileError: 'Mobile number must contain 10 to 15 digits with optional leading +.',
+      }));
+      valid = false;
+    } else {
+      setter((prev) => ({ ...prev, mobileError: '' }));
+    }
+
+    if (draft.emailNotificationEnabled && draft.emails.length === 0) {
+      setter((prev) => ({
+        ...prev,
+        emailSwitchError: 'Add at least one email before enabling email notifications.',
+      }));
+      valid = false;
+    }
+
+    if (draft.smsNotificationEnabled && !strippedMobile) {
+      setter((prev) => ({
+        ...prev,
+        smsSwitchError: 'Add a mobile number before enabling SMS notifications.',
+      }));
+      valid = false;
+    }
+
+    return { valid, cleanedMobile: strippedMobile || null };
+  };
+
   const handleCreate = async (values: CreateValues) => {
     if (createOrgIds.length === 0) {
       setCreateOrgError('Please select at least one active organization.');
       return;
     }
     setCreateOrgError('');
+
+    const { valid, cleanedMobile } = validateNotificationDraft(createNotif, setCreateNotif);
+    if (!valid) return;
+
     try {
       await createMutation.mutateAsync({
         name: values.name.trim(),
         username: values.username.trim().toLowerCase(),
         password: values.password,
         orgIds: createOrgIds,
+        emails: createNotif.emails,
+        mobile: cleanedMobile,
+        emailNotificationEnabled: createNotif.emailNotificationEnabled,
+        smsNotificationEnabled: createNotif.smsNotificationEnabled,
       });
       setCreateOpen(false);
       setSuccessInfo({
@@ -205,39 +388,89 @@ export function AdminsTab() {
         message: `"${values.name.trim()}" has been created successfully.`,
       });
     } catch (err) {
-      toast.error(getAdminErrorMessage(err, 'Unable to create Admin account.'));
+      const normalized = normalizeApiError(err);
+      const msg = getAdminErrorMessage(err, 'Unable to create Admin account.');
+      if (normalized.status === 409) {
+        createForm.setError('username', { message: 'Username already taken.' });
+      } else if (msg.toLowerCase().includes('email notification')) {
+        setCreateNotif((prev) => ({ ...prev, emailSwitchError: msg }));
+      } else if (msg.toLowerCase().includes('sms notification')) {
+        setCreateNotif((prev) => ({ ...prev, smsSwitchError: msg }));
+      } else if (msg.toLowerCase().includes('mobile')) {
+        setCreateNotif((prev) => ({ ...prev, mobileError: msg }));
+      } else if (msg.toLowerCase().includes('email')) {
+        setCreateNotif((prev) => ({ ...prev, emailError: msg }));
+      }
+      toast.error(msg);
     }
   };
 
   const handleEditSubmit = (values: EditValues) => {
-    setPendingEdit(values);
+    const loaded = editQuery.data;
+    if (!loaded) return;
+
+    const { valid, cleanedMobile } = validateNotificationDraft(editNotif, setEditNotif);
+    if (!valid) return;
+
+    const payload: UpdateAdminPayload = {};
+    if (values.name.trim() !== loaded.name) {
+      payload.name = values.name.trim();
+    }
+    if (values.username.trim().toLowerCase() !== loaded.username) {
+      payload.username = values.username.trim().toLowerCase();
+    }
+    if (JSON.stringify(editNotif.emails) !== JSON.stringify(loaded.emails ?? [])) {
+      payload.emails = editNotif.emails;
+    }
+    if (cleanedMobile !== (loaded.mobile ?? null)) {
+      payload.mobile = cleanedMobile;
+    }
+    if (editNotif.emailNotificationEnabled !== Boolean(loaded.emailNotificationEnabled)) {
+      payload.emailNotificationEnabled = editNotif.emailNotificationEnabled;
+    }
+    if (editNotif.smsNotificationEnabled !== Boolean(loaded.smsNotificationEnabled)) {
+      payload.smsNotificationEnabled = editNotif.smsNotificationEnabled;
+    }
+
+    if (Object.keys(payload).length === 0) {
+      toast.info('No changes to save.');
+      return;
+    }
+
+    setPendingEdit({
+      id: loaded.id,
+      name: values.name.trim(),
+      payload,
+    });
   };
 
   const confirmEdit = async () => {
-    if (!editingAdmin || !pendingEdit) return;
-    const payload: { name?: string; username?: string } = {};
-    if (pendingEdit.name.trim() !== editingAdmin.name) {
-      payload.name = pendingEdit.name.trim();
-    }
-    if (pendingEdit.username.trim().toLowerCase() !== editingAdmin.username) {
-      payload.username = pendingEdit.username.trim().toLowerCase();
-    }
-    if (!payload.name && !payload.username) {
-      payload.name = pendingEdit.name.trim();
-    }
-
+    if (!pendingEdit || updateMutation.isPending) return;
     try {
-      await updateMutation.mutateAsync({ id: editingAdmin.id, payload });
-      const updatedName = pendingEdit.name.trim();
+      await updateMutation.mutateAsync({ id: pendingEdit.id, payload: pendingEdit.payload });
+      const updatedName = pendingEdit.name;
       setPendingEdit(null);
-      setEditingAdmin(null);
+      setEditingAdminId('');
       setSuccessInfo({
         title: 'Admin Updated',
         message: `"${updatedName}" has been updated successfully.`,
       });
     } catch (err) {
+      const normalized = normalizeApiError(err);
+      const msg = getAdminErrorMessage(err, 'Unable to update Admin account.');
+      if (normalized.status === 409) {
+        editForm.setError('username', { message: 'Username already taken.' });
+      } else if (msg.toLowerCase().includes('email notification')) {
+        setEditNotif((prev) => ({ ...prev, emailSwitchError: msg }));
+      } else if (msg.toLowerCase().includes('sms notification')) {
+        setEditNotif((prev) => ({ ...prev, smsSwitchError: msg }));
+      } else if (msg.toLowerCase().includes('mobile')) {
+        setEditNotif((prev) => ({ ...prev, mobileError: msg }));
+      } else if (msg.toLowerCase().includes('email')) {
+        setEditNotif((prev) => ({ ...prev, emailError: msg }));
+      }
       setPendingEdit(null);
-      toast.error(getAdminErrorMessage(err, 'Unable to update Admin account.'));
+      toast.error(msg);
     }
   };
 
@@ -286,29 +519,38 @@ export function AdminsTab() {
     }
   };
 
+  const handleResetPasswordSubmit = async (values: ResetPasswordValues) => {
+    if (!resetPasswordAdmin || resetPasswordMutation.isPending) return;
+    try {
+      const res = await resetPasswordMutation.mutateAsync({
+        id: resetPasswordAdmin.id,
+        payload: { newPassword: values.newPassword },
+      });
+      const name = resetPasswordAdmin.name;
+      resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
+      setResetPasswordAdmin(null);
+      setSuccessInfo({
+        title: 'Password Reset',
+        message: res?.message || `Password for "${name}" has been reset successfully.`,
+      });
+    } catch (err) {
+      toast.error(getUserErrorMessage(err, 'Unable to reset Admin password.'));
+    }
+  };
+
   const columns: ColumnDef<AdminAccount>[] = [
     {
-      key: 'name',
-      header: 'Admin',
+      key: 'username',
+      header: 'Username',
       render: (a) => (
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#123B32]/10 text-[#123B32]">
-            <Shield className="h-4 w-4" />
-          </div>
-          <div>
-            <p className="font-semibold text-slate-900">{a.name}</p>
-            <p className="text-xs text-slate-500">@{a.username}</p>
-          </div>
-        </div>
+        <span className="font-semibold text-slate-900">{a.username}</span>
       ),
     },
     {
-      key: 'role',
-      header: 'Role',
+      key: 'password',
+      header: 'Password',
       render: (a) => (
-        <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-          {a.role}
-        </span>
+        <span className="font-mono text-[15px] text-slate-800">{a.password || '—'}</span>
       ),
     },
     {
@@ -316,14 +558,14 @@ export function AdminsTab() {
       header: 'Assigned Organizations',
       render: (a) =>
         a.organizations.length > 0 ? (
-          <div className="flex flex-wrap gap-1 max-w-[260px]">
+          <div className="flex flex-wrap gap-1.5 min-w-[220px] max-w-[360px]">
             {a.organizations.map((org) => (
               <span
                 key={org.id}
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${
                   org.isActive
                     ? 'bg-emerald-50 text-[#123B32] border border-emerald-200'
-                    : 'bg-slate-100 text-slate-500 border border-slate-200'
+                    : 'bg-slate-100 text-slate-600 border border-slate-200'
                 }`}
               >
                 {org.name}
@@ -332,8 +574,44 @@ export function AdminsTab() {
             ))}
           </div>
         ) : (
-          <span className="text-xs text-slate-400">No organizations assigned</span>
+          <span className="text-[14px] text-slate-500">No organizations assigned</span>
         ),
+    },
+    {
+      key: 'notifications',
+      header: 'Alerts',
+      render: (a) => (
+        <div className="flex items-center gap-2">
+          <span
+            title={
+              a.emailNotificationEnabled
+                ? `Email alerts enabled (${a.emails.length})`
+                : 'Email alerts disabled'
+            }
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-full border ${
+              a.emailNotificationEnabled
+                ? 'border-emerald-200 bg-emerald-50 text-[#123B32]'
+                : 'border-slate-200 bg-slate-50 text-slate-300'
+            }`}
+          >
+            <Mail className="h-3.5 w-3.5" />
+          </span>
+          <span
+            title={
+              a.smsNotificationEnabled
+                ? `SMS alerts enabled (${a.mobile ?? ''})`
+                : 'SMS alerts disabled'
+            }
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-full border ${
+              a.smsNotificationEnabled
+                ? 'border-emerald-200 bg-emerald-50 text-[#123B32]'
+                : 'border-slate-200 bg-slate-50 text-slate-300'
+            }`}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+          </span>
+        </div>
+      ),
     },
     {
       key: 'status',
@@ -344,7 +622,7 @@ export function AdminsTab() {
       key: 'lastLoginAt',
       header: 'Last Login',
       render: (a) => (
-        <span className="text-xs text-slate-500">
+        <span className="text-[14px] text-slate-600">
           {a.lastLoginAt ? formatDateTime(a.lastLoginAt) : 'Never'}
         </span>
       ),
@@ -352,45 +630,186 @@ export function AdminsTab() {
     {
       key: 'createdAt',
       header: 'Created',
-      render: (a) => <span className="text-xs text-slate-500">{formatDate(a.createdAt)}</span>,
+      render: (a) => <span className="text-[14px] text-slate-600">{formatDate(a.createdAt)}</span>,
     },
     {
       key: 'actions',
       header: 'Actions',
-      render: (a) => (
-        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="View details"
-            onClick={() => setDetailId(a.id)}
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" title="Edit" onClick={() => openEditModal(a)}>
-            <Edit className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Manage organizations"
-            onClick={() => openManageOrgsModal(a)}
-          >
-            <Building2 className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title={a.isActive ? 'Deactivate' : 'Activate'}
-            disabled={statusMutation.isPending}
-            onClick={() => handleRequestToggleStatus(a)}
-          >
-            <Power className="h-4 w-4" />
-          </Button>
-        </div>
-      ),
+      render: (a) => {
+        const isSelf = currentUser?.id === a.id;
+        return (
+          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <Button variant="ghost" size="icon" title="Edit" onClick={() => openEditModal(a)}>
+              <Edit className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title="Manage organizations"
+              onClick={() => openManageOrgsModal(a)}
+            >
+              <Building2 className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title={
+                isSelf
+                  ? 'Cannot deactivate your own account'
+                  : a.isActive
+                  ? 'Deactivate'
+                  : 'Activate'
+              }
+              disabled={statusMutation.isPending || isSelf}
+              onClick={() => handleRequestToggleStatus(a)}
+            >
+              <Power className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-red-600 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
+              title={isSelf ? 'Cannot delete your own account' : 'Delete admin'}
+              aria-label={`Delete ${a.name}`}
+              disabled={deleteMutation.isPending || isSelf}
+              onClick={() => setDeletingAdmin(a)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      },
     },
   ];
+
+  const renderNotificationsSection = (
+    draft: NotificationDraft,
+    setter: React.Dispatch<React.SetStateAction<NotificationDraft>>,
+    idPrefix: string
+  ) => (
+    <div className="space-y-4 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+      <p className="text-xs font-semibold text-slate-700">Notification Settings</p>
+
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-email-input`} className="text-xs">
+          Emails
+        </Label>
+        <div className="flex items-center gap-2">
+          <Input
+            id={`${idPrefix}-email-input`}
+            type="email"
+            placeholder="admin@example.com"
+            value={draft.emailInput}
+            onChange={(e) =>
+              setter((prev) => ({ ...prev, emailInput: e.target.value, emailError: '' }))
+            }
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addEmailToDraft(setter, draft);
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="shrink-0"
+            onClick={() => addEmailToDraft(setter, draft)}
+            disabled={draft.emails.length >= 5}
+          >
+            Add
+          </Button>
+        </div>
+        {draft.emailError && (
+          <p className="!mt-1 text-xs text-red-600 animate-card-enter">{draft.emailError}</p>
+        )}
+        {draft.emails.length > 0 && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {draft.emails.map((email) => (
+              <span
+                key={email}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs text-slate-700 animate-card-enter"
+              >
+                {email}
+                <button
+                  type="button"
+                  onClick={() => removeEmailFromDraft(setter, email)}
+                  className="text-slate-400 hover:text-red-600"
+                  aria-label={`Remove ${email}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-mobile`} className="text-xs">
+          Mobile Number
+        </Label>
+        <Input
+          id={`${idPrefix}-mobile`}
+          placeholder="e.g. +919876543210"
+          value={draft.mobile}
+          onChange={(e) =>
+            setter((prev) => ({
+              ...prev,
+              mobile: e.target.value,
+              mobileError: '',
+              smsSwitchError: '',
+            }))
+          }
+        />
+        {draft.mobileError && (
+          <p className="!mt-1 text-xs text-red-600 animate-card-enter">{draft.mobileError}</p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2.5">
+            <span className="text-xs font-medium text-slate-700">Email alerts</span>
+            <Switch
+              checked={draft.emailNotificationEnabled}
+              disabled={!draft.emailNotificationEnabled && draft.emails.length === 0}
+              onCheckedChange={(checked) =>
+                setter((prev) => ({
+                  ...prev,
+                  emailNotificationEnabled: checked,
+                  emailSwitchError: '',
+                }))
+              }
+            />
+          </div>
+          {draft.emailSwitchError && (
+            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.emailSwitchError}</p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2.5">
+            <span className="text-xs font-medium text-slate-700">SMS alerts</span>
+            <Switch
+              checked={draft.smsNotificationEnabled}
+              disabled={!draft.smsNotificationEnabled && !draft.mobile.trim()}
+              onCheckedChange={(checked) =>
+                setter((prev) => ({
+                  ...prev,
+                  smsNotificationEnabled: checked,
+                  smsSwitchError: '',
+                }))
+              }
+            />
+          </div>
+          {draft.smsSwitchError && (
+            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.smsSwitchError}</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 
   // Combine global orgs with any inactive orgs already assigned to the Admin being edited
   const orgModalExtraOrgs = (orgModalAdminQuery.data?.organizations ?? []).filter(
@@ -451,21 +870,18 @@ export function AdminsTab() {
         total={data?.total ?? 0}
         totalPages={data?.totalPages ?? 1}
         onPageChange={setPage}
-        onRowClick={(a) => setDetailId(a.id)}
-        emptyTitle={
-          debouncedSearch ? 'No Admins match your search' : 'No Admin accounts found'
-        }
+        emptyTitle={debouncedSearch ? 'No Admins match your search' : 'No Admin accounts found'}
       />
 
       {/* Create Admin Modal */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Create Admin</DialogTitle>
           </DialogHeader>
           <form onSubmit={createForm.handleSubmit(handleCreate)} autoComplete="off" className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
                 <Label htmlFor="admin-create-name">Full Name</Label>
                 <Input
                   id="admin-create-name"
@@ -473,10 +889,10 @@ export function AdminsTab() {
                   {...createForm.register('name')}
                 />
                 {createForm.formState.errors.name && (
-                  <p className="text-xs text-red-600">{createForm.formState.errors.name.message}</p>
+                  <p className="!mt-1 text-xs text-red-600">{createForm.formState.errors.name.message}</p>
                 )}
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="admin-create-username">Username</Label>
                 <Input
                   id="admin-create-username"
@@ -484,14 +900,14 @@ export function AdminsTab() {
                   {...createForm.register('username')}
                 />
                 {createForm.formState.errors.username && (
-                  <p className="text-xs text-red-600">
+                  <p className="!mt-1 text-xs text-red-600">
                     {createForm.formState.errors.username.message}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="admin-create-password">Password</Label>
               <div className="relative">
                 <Input
@@ -511,7 +927,7 @@ export function AdminsTab() {
                 </button>
               </div>
               {createForm.formState.errors.password && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {createForm.formState.errors.password.message}
                 </p>
               )}
@@ -525,7 +941,7 @@ export function AdminsTab() {
               {orgsLoading ? (
                 <LoadingSkeleton rows={2} />
               ) : (
-                <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-2.5">
+                <div className="max-h-36 space-y-2 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-3">
                   {orgs.length === 0 ? (
                     <p className="text-xs text-slate-500">No organizations available.</p>
                   ) : (
@@ -536,7 +952,9 @@ export function AdminsTab() {
                         <label
                           key={org.id}
                           className={`flex items-center justify-between gap-2 text-xs ${
-                            isActive ? 'cursor-pointer text-slate-800' : 'cursor-not-allowed text-slate-400'
+                            isActive
+                              ? 'cursor-pointer text-slate-800'
+                              : 'cursor-not-allowed text-slate-400'
                           }`}
                         >
                           <span className="flex items-center gap-2">
@@ -559,11 +977,16 @@ export function AdminsTab() {
               {createOrgError && <p className="text-xs text-red-600">{createOrgError}</p>}
             </div>
 
+            {renderNotificationsSection(createNotif, setCreateNotif, 'admin-create')}
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={createMutation.isPending}>
+              <Button
+                type="submit"
+                disabled={createMutation.isPending || createOrgIds.length === 0}
+              >
                 {createMutation.isPending ? 'Creating...' : 'Create Admin'}
               </Button>
             </DialogFooter>
@@ -572,39 +995,81 @@ export function AdminsTab() {
       </Dialog>
 
       {/* Edit Admin Modal */}
-      <Dialog open={Boolean(editingAdmin)} onOpenChange={(open) => !open && setEditingAdmin(null)}>
-        <DialogContent className="max-w-md">
+      <Dialog
+        open={Boolean(editingAdminId)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingAdminId('');
+            setPendingEdit(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Admin</DialogTitle>
           </DialogHeader>
-          <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="admin-edit-name">Full Name</Label>
-              <Input id="admin-edit-name" {...editForm.register('name')} />
-              {editForm.formState.errors.name && (
-                <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
-              )}
-            </div>
+          {editQuery.isLoading ? (
+            <LoadingSkeleton rows={4} />
+          ) : editQuery.isError || !editQuery.data ? (
+            <ErrorState
+              message={getAdminErrorMessage(editQuery.error, 'Unable to load Admin details.')}
+              onRetry={() => void editQuery.refetch()}
+            />
+          ) : (
+            <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="admin-edit-name">Full Name</Label>
+                  <Input id="admin-edit-name" {...editForm.register('name')} />
+                  {editForm.formState.errors.name && (
+                    <p className="!mt-1 text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+                  )}
+                </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="admin-edit-username">Username</Label>
-              <Input id="admin-edit-username" {...editForm.register('username')} />
-              {editForm.formState.errors.username && (
-                <p className="text-xs text-red-600">
-                  {editForm.formState.errors.username.message}
-                </p>
-              )}
-            </div>
+                <div className="space-y-2">
+                  <Label htmlFor="admin-edit-username">Username</Label>
+                  <Input id="admin-edit-username" {...editForm.register('username')} />
+                  {editForm.formState.errors.username && (
+                    <p className="!mt-1 text-xs text-red-600">
+                      {editForm.formState.errors.username.message}
+                    </p>
+                  )}
+                </div>
+              </div>
 
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setEditingAdmin(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={updateMutation.isPending}>
-                {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
-              </Button>
-            </DialogFooter>
-          </form>
+              {renderNotificationsSection(editNotif, setEditNotif, 'admin-edit')}
+
+              <DialogFooter className="sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={currentUser?.id === editQuery.data.id}
+                  title={
+                    currentUser?.id === editQuery.data.id
+                      ? 'Use Change password from your profile menu'
+                      : 'Reset password'
+                  }
+                  onClick={() => {
+                    const target = editQuery.data;
+                    if (!target) return;
+                    setEditingAdminId('');
+                    openResetPasswordModal(target);
+                  }}
+                >
+                  <KeyRound className="h-4 w-4" />
+                  Reset Password
+                </Button>
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+                  <Button type="button" variant="outline" onClick={() => setEditingAdminId('')}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={updateMutation.isPending}>
+                    {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -620,10 +1085,9 @@ export function AdminsTab() {
           {orgModalAdminQuery.isLoading || orgsLoading ? (
             <LoadingSkeleton rows={4} />
           ) : (
-            <div className="space-y-3">
-              <p className="text-xs text-slate-500">
-                Select organizations assigned to this Admin. Existing inactive assignments can be
-                kept or removed, while newly assigning inactive organizations is disabled.
+            <div className="space-y-4">
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+                Removing an organization removes this admin&apos;s access to its users.
               </p>
               <div className="max-h-60 space-y-2 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-3">
                 {manageOrgOptions.length === 0 ? (
@@ -637,7 +1101,9 @@ export function AdminsTab() {
                       <label
                         key={org.id}
                         className={`flex items-center justify-between gap-2 text-xs ${
-                          disabled ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-800'
+                          disabled
+                            ? 'cursor-not-allowed text-slate-400'
+                            : 'cursor-pointer text-slate-800'
                         }`}
                       >
                         <span className="flex items-center gap-2">
@@ -674,83 +1140,88 @@ export function AdminsTab() {
         </DialogContent>
       </Dialog>
 
-      {/* Admin Details Modal */}
-      <Dialog open={Boolean(detailId)} onOpenChange={(open) => !open && setDetailId('')}>
-        <DialogContent className="max-w-lg">
+      {/* Reset Admin Password Modal */}
+      <Dialog
+        open={Boolean(resetPasswordAdmin)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setResetPasswordAdmin(null);
+            resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Admin Details</DialogTitle>
+            <DialogTitle>Reset Admin Password</DialogTitle>
           </DialogHeader>
-          {detailQuery.isLoading ? (
-            <LoadingSkeleton rows={4} />
-          ) : detailQuery.isError || !detailQuery.data ? (
-            <ErrorState
-              message={getAdminErrorMessage(detailQuery.error, 'Unable to load Admin details.')}
-              onRetry={() => void detailQuery.refetch()}
-            />
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-slate-50 p-3.5">
-                <div>
-                  <p className="text-base font-semibold text-slate-900">{detailQuery.data.name}</p>
-                  <p className="text-xs text-slate-500">@{detailQuery.data.username}</p>
-                </div>
-                <StatusBadge status={detailQuery.data.status} />
+          <form
+            onSubmit={resetPasswordForm.handleSubmit(handleResetPasswordSubmit)}
+            autoComplete="off"
+            className="space-y-4"
+          >
+            <p className="text-sm font-medium text-slate-900">
+              {resetPasswordAdmin?.name}{' '}
+              <span className="font-normal text-slate-500">@{resetPasswordAdmin?.username}</span>
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="admin-reset-password">New Password</Label>
+              <div className="relative">
+                <Input
+                  id="admin-reset-password"
+                  type={showResetPassword ? 'text' : 'password'}
+                  placeholder="6 to 64 characters"
+                  className="pr-10"
+                  {...resetPasswordForm.register('newPassword')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showResetPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
               </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Role</p>
-                  <p className="font-medium text-slate-900">{detailQuery.data.role}</p>
-                </div>
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Last Login</p>
-                  <p className="font-medium text-slate-900">
-                    {detailQuery.data.lastLoginAt
-                      ? formatDateTime(detailQuery.data.lastLoginAt)
-                      : 'Never'}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Created At</p>
-                  <p className="font-medium text-slate-900">
-                    {formatDateTime(detailQuery.data.createdAt)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Updated At</p>
-                  <p className="font-medium text-slate-900">
-                    {formatDateTime(detailQuery.data.updatedAt)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Assigned Organizations ({detailQuery.data.organizations.length})
+              {resetPasswordForm.formState.errors.newPassword && (
+                <p className="!mt-1 text-xs text-red-600">
+                  {resetPasswordForm.formState.errors.newPassword.message}
                 </p>
-                {detailQuery.data.organizations.length === 0 ? (
-                  <p className="text-xs text-slate-500">No organizations assigned.</p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {detailQuery.data.organizations.map((org) => (
-                      <div
-                        key={org.id}
-                        className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
-                      >
-                        <span className="font-medium text-slate-900">{org.name}</span>
-                        <StatusBadge status={org.isActive ? 'Active' : 'Inactive'} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              )}
             </div>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDetailId('')}>
-              Close
-            </Button>
-          </DialogFooter>
+            <div className="space-y-2">
+              <Label htmlFor="admin-reset-confirm-password">Confirm Password</Label>
+              <Input
+                id="admin-reset-confirm-password"
+                type={showResetPassword ? 'text' : 'password'}
+                placeholder="Re-enter new password"
+                {...resetPasswordForm.register('confirmPassword')}
+              />
+              {resetPasswordForm.formState.errors.confirmPassword && (
+                <p className="!mt-1 text-xs text-red-600">
+                  {resetPasswordForm.formState.errors.confirmPassword.message}
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setResetPasswordAdmin(null);
+                  resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={resetPasswordMutation.isPending}>
+                {resetPasswordMutation.isPending ? 'Resetting...' : 'Reset Password'}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -758,7 +1229,7 @@ export function AdminsTab() {
         open={Boolean(pendingEdit)}
         onOpenChange={(open) => !open && setPendingEdit(null)}
         title="Confirm Admin Update"
-        description={`Are you sure you want to save changes to "${editingAdmin?.name}"?`}
+        description={`Are you sure you want to save changes to "${pendingEdit?.name}"?`}
         confirmLabel="Save Changes"
         variant="warning"
         isLoading={updateMutation.isPending}
@@ -769,7 +1240,7 @@ export function AdminsTab() {
         open={confirmOrgReplaceOpen}
         onOpenChange={setConfirmOrgReplaceOpen}
         title="Confirm Organization Assignments"
-        description={`Replace organization assignments for "${orgModalAdminName}" (${selectedOrgIds.length} selected)?`}
+        description={`Replace organization assignments for "${orgModalAdminName}" (${selectedOrgIds.length} selected)? Removing an organization removes this admin's access to its users.`}
         confirmLabel="Save Assignments"
         variant="warning"
         isLoading={updateOrgsMutation.isPending}
@@ -787,6 +1258,31 @@ export function AdminsTab() {
         variant="warning"
         isLoading={statusMutation.isPending}
         onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingAdmin)}
+        onOpenChange={(open) => !open && setDeletingAdmin(null)}
+        title="Delete Admin"
+        description={`Permanently delete "${deletingAdmin?.name}" (@${deletingAdmin?.username})? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        isLoading={deleteMutation.isPending}
+        onConfirm={async () => {
+          if (!deletingAdmin || deleteMutation.isPending) return;
+          try {
+            await deleteMutation.mutateAsync(deletingAdmin.id);
+            const name = deletingAdmin.name;
+            setDeletingAdmin(null);
+            setSuccessInfo({
+              title: 'Admin Deleted',
+              message: `"${name}" has been deleted permanently.`,
+            });
+          } catch (err) {
+            setDeletingAdmin(null);
+            toast.error(getAdminErrorMessage(err, 'Unable to delete Admin.'));
+          }
+        }}
       />
 
       <SuccessDialog

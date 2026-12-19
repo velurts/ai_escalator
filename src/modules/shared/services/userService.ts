@@ -8,9 +8,11 @@ import type {
   PaginatedResponse,
   Pagination,
   ResetUserPasswordPayload,
+  UpdateUserAccessPayload,
   UpdateUserPayload,
   UpdateUserStatusPayload,
   User,
+  UserAccessConfig,
   UserAccessType,
   UserDetailsResponse,
   UserRoleName,
@@ -27,9 +29,22 @@ interface BackendUser {
   id: number | string;
   name: string;
   username: string;
+  password?: string;
   role?: string;
   orgId?: number | string | null;
   accessType?: UserAccessType | string;
+  accessPlaces?: Array<{ id: number | string; name: string; type: 'LIFT' | 'ESCALATOR' | string }>;
+  accessDevices?: Array<{
+    id: number | string;
+    name: string | null;
+    serialNo: string;
+    placeId: number | string;
+    place?: { id: number | string; name: string; type: 'LIFT' | 'ESCALATOR' | string };
+  }>;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
   isActive?: boolean;
   lastLoginAt?: string | null;
   createdAt?: string;
@@ -42,10 +57,22 @@ interface BackendUserListResponse {
   pagination: Pagination;
 }
 
+interface BackendUserAccessResponse {
+  accessType: UserAccessType;
+  places: Array<{ id: number | string; name: string; type: 'LIFT' | 'ESCALATOR' | string }>;
+  devices: Array<{
+    id: number | string;
+    name: string;
+    serialNo: string;
+    placeId: number | string;
+  }>;
+}
+
 export interface UserListParams {
   page?: number;
   limit?: number;
   pageSize?: number;
+  search?: string;
   orgId?: number | string;
   organizationId?: string;
   status?: 'all' | 'active' | 'inactive' | string;
@@ -56,12 +83,32 @@ function normalizeId(value: number | string): number | string {
   return /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
 }
 
+function normalizeIdArray(values?: Array<number | string>): Array<number | string> {
+  if (!values) return [];
+  const unique = Array.from(new Set(values.map((v) => String(v).trim()).filter(Boolean)));
+  return unique.map((v) => normalizeId(v));
+}
+
 function normalizeStatusParam(status?: string): 'active' | 'inactive' | 'all' {
   if (!status) return 'all';
   const lower = status.toLowerCase();
   if (lower === 'active') return 'active';
   if (lower === 'inactive') return 'inactive';
   return 'all';
+}
+
+function normalizeEmails(emails?: string[]): string[] | undefined {
+  if (emails === undefined) return undefined;
+  return Array.from(
+    new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))
+  ).slice(0, 5);
+}
+
+function normalizeMobile(mobile?: string | null): string | null | undefined {
+  if (mobile === undefined) return undefined;
+  if (mobile === null) return null;
+  const cleaned = mobile.replace(/[\s-]+/g, '').trim();
+  return cleaned ? cleaned : null;
 }
 
 function mapBackendUser(raw: BackendUser): User {
@@ -84,12 +131,37 @@ function mapBackendUser(raw: BackendUser): User {
     name: raw.name,
     fullName: raw.name,
     username: raw.username,
+    password: raw.password,
     phone: '',
     orgId: resolvedOrgId,
     organizationId: resolvedOrgId ?? '',
     organizationName: org?.name ?? '',
     org,
-    accessType: raw.accessType === 'SELECTED' ? 'SELECTED' : 'ALL',
+    accessType: raw.accessType === 'ALL' ? 'ALL' : 'SELECTED',
+    accessPlaces: (raw.accessPlaces ?? []).map((p) => ({
+      id: String(p.id),
+      name: p.name,
+      type: p.type === 'ESCALATOR' ? 'ESCALATOR' : 'LIFT',
+    })),
+    accessDevices: (raw.accessDevices ?? []).map((d) => ({
+      id: String(d.id),
+      name: d.name,
+      serialNo: d.serialNo,
+      placeId: String(d.placeId),
+      ...(d.place
+        ? {
+            place: {
+              id: String(d.place.id),
+              name: d.place.name,
+              type: d.place.type === 'ESCALATOR' ? 'ESCALATOR' : 'LIFT',
+            },
+          }
+        : {}),
+    })),
+    emails: Array.isArray(raw.emails) ? raw.emails : [],
+    mobile: raw.mobile ?? null,
+    emailNotificationEnabled: Boolean(raw.emailNotificationEnabled),
+    smsNotificationEnabled: Boolean(raw.smsNotificationEnabled),
     isActive,
     assignedSiteIds: [],
     assignedCameraIds: [],
@@ -113,11 +185,11 @@ export function getUserErrorMessage(error: unknown, fallback: string): string {
     case 401:
       return 'Your session has expired. Please log in again.';
     case 403:
-      return 'You do not have permission to manage user accounts.';
+      return normalized.message || 'You do not have permission to perform this action.';
     case 404:
-      return 'The requested user account could not be found.';
+      return normalized.message || 'The requested user account or organization could not be found.';
     case 409:
-      return normalized.message || 'A user with this username already exists.';
+      return normalized.message || 'Username already taken.';
     case 500:
       return 'A server error occurred while processing the user request. Please try again.';
     default:
@@ -132,6 +204,11 @@ export const userService = {
       limit: (params as UserListParams | undefined)?.limit ?? params?.pageSize ?? 10,
       status: normalizeStatusParam(params?.status),
     };
+
+    const search = params?.search?.trim();
+    if (search) {
+      query.search = search;
+    }
 
     const rawOrgId =
       (params as UserListParams | undefined)?.orgId ?? params?.organizationId;
@@ -178,10 +255,25 @@ export const userService = {
     const body: CreateUserPayload = {
       name: payload.name.trim(),
       username: payload.username.trim().toLowerCase(),
-      password: payload.password,
+      password: payload.password, // Do not trim password
       orgId: normalizeId(payload.orgId),
-      accessType: payload.accessType,
     };
+    if (payload.accessType !== undefined) {
+      body.accessType = payload.accessType;
+      if (payload.accessType === 'SELECTED') {
+        body.placeIds = normalizeIdArray(payload.placeIds);
+        body.deviceIds = normalizeIdArray(payload.deviceIds);
+      }
+    }
+    if (payload.emails !== undefined) body.emails = normalizeEmails(payload.emails);
+    if (payload.mobile !== undefined) body.mobile = normalizeMobile(payload.mobile);
+    if (payload.emailNotificationEnabled !== undefined) {
+      body.emailNotificationEnabled = Boolean(payload.emailNotificationEnabled);
+    }
+    if (payload.smsNotificationEnabled !== undefined) {
+      body.smsNotificationEnabled = Boolean(payload.smsNotificationEnabled);
+    }
+
     const res = await apiClient.post<APIResponse<BackendUser>>(
       API_CONFIG.endpoints.USERS.create,
       body
@@ -191,11 +283,15 @@ export const userService = {
 
   async updateUser(id: string, payload: UpdateUserPayload): Promise<User> {
     const body: UpdateUserPayload = {};
-    if (payload.name !== undefined) {
-      body.name = payload.name.trim();
+    if (payload.name !== undefined) body.name = payload.name.trim();
+    if (payload.username !== undefined) body.username = payload.username.trim().toLowerCase();
+    if (payload.emails !== undefined) body.emails = normalizeEmails(payload.emails);
+    if (payload.mobile !== undefined) body.mobile = normalizeMobile(payload.mobile);
+    if (payload.emailNotificationEnabled !== undefined) {
+      body.emailNotificationEnabled = Boolean(payload.emailNotificationEnabled);
     }
-    if (payload.accessType !== undefined) {
-      body.accessType = payload.accessType;
+    if (payload.smsNotificationEnabled !== undefined) {
+      body.smsNotificationEnabled = Boolean(payload.smsNotificationEnabled);
     }
 
     const res = await apiClient.patch<APIResponse<BackendUser>>(
@@ -208,7 +304,7 @@ export const userService = {
   async updateUserStatus(id: string, payload: UpdateUserStatusPayload): Promise<User> {
     const res = await apiClient.patch<APIResponse<BackendUser>>(
       API_CONFIG.endpoints.USERS.updateStatus(id),
-      { isActive: payload.isActive }
+      { isActive: Boolean(payload.isActive) }
     );
     return mapBackendUser(res.data.data);
   },
@@ -222,5 +318,67 @@ export const userService = {
       { newPassword: payload.newPassword }
     );
     return res.data.data ?? { message: 'Password reset successfully.' };
+  },
+
+  async deleteUser(id: string): Promise<{ id: string }> {
+    const res = await apiClient.delete<APIResponse<{ id: number | string }>>(
+      API_CONFIG.endpoints.USERS.remove(id)
+    );
+    return { id: String(res.data.data?.id ?? id) };
+  },
+
+  async getUserAccess(id: string): Promise<UserAccessConfig> {
+    const res = await apiClient.get<APIResponse<BackendUserAccessResponse>>(
+      API_CONFIG.endpoints.USERS.access(id)
+    );
+    const data = res.data.data;
+    return {
+      accessType: data.accessType === 'ALL' ? 'ALL' : 'SELECTED',
+      places: (data.places ?? []).map((p) => ({
+        id: String(p.id),
+        name: p.name,
+        type: p.type === 'ESCALATOR' ? 'ESCALATOR' : 'LIFT',
+      })),
+      devices: (data.devices ?? []).map((d) => ({
+        id: String(d.id),
+        name: d.name,
+        serialNo: d.serialNo,
+        placeId: String(d.placeId),
+      })),
+    };
+  },
+
+  async updateUserAccess(
+    id: string,
+    payload: UpdateUserAccessPayload
+  ): Promise<UserAccessConfig> {
+    const body =
+      payload.accessType === 'ALL'
+        ? { accessType: 'ALL' as const }
+        : {
+            accessType: 'SELECTED' as const,
+            placeIds: normalizeIdArray(payload.placeIds),
+            deviceIds: normalizeIdArray(payload.deviceIds),
+          };
+
+    const res = await apiClient.put<APIResponse<BackendUserAccessResponse>>(
+      API_CONFIG.endpoints.USERS.access(id),
+      body
+    );
+    const data = res.data.data;
+    return {
+      accessType: data.accessType === 'ALL' ? 'ALL' : 'SELECTED',
+      places: (data.places ?? []).map((p) => ({
+        id: String(p.id),
+        name: p.name,
+        type: p.type === 'ESCALATOR' ? 'ESCALATOR' : 'LIFT',
+      })),
+      devices: (data.devices ?? []).map((d) => ({
+        id: String(d.id),
+        name: d.name,
+        serialNo: d.serialNo,
+        placeId: String(d.placeId),
+      })),
+    };
   },
 };

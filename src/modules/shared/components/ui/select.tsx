@@ -236,12 +236,12 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
             }
           }}
           className={cn(
-            'flex h-9 w-full items-center justify-between gap-2 rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-1.5 text-sm shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150',
-            'hover:border-slate-300 hover:bg-slate-50/60',
+            'flex h-10 w-full items-center justify-between gap-2 rounded-[8px] border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150',
+            'hover:border-slate-400 hover:bg-slate-50/60',
             'focus-visible:outline-none focus-visible:border-[#123B32] focus-visible:ring-2 focus-visible:ring-[#123B32]/20',
             open && 'border-[#123B32] ring-2 ring-[#123B32]/15',
             disabled && 'cursor-not-allowed opacity-50',
-            isPlaceholderShown ? 'text-slate-400' : 'text-slate-800'
+            isPlaceholderShown ? 'text-slate-500' : 'text-slate-900'
           )}
         >
           <span className="truncate text-left">
@@ -261,6 +261,8 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
             <div
               ref={menuRef}
               role="listbox"
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
               style={{
                 position: 'fixed',
                 top: menuPos.top,
@@ -268,8 +270,12 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
                 width: menuPos.width,
                 transform: menuPos.openUpward ? 'translateY(-100%)' : undefined,
                 zIndex: 100,
+                pointerEvents: 'auto',
               }}
-              className="max-h-60 overflow-y-auto rounded-[10px] border border-[#E2E8F0] bg-white p-1 shadow-[0_12px_30px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.08)]"
+              className={cn(
+                'pointer-events-auto max-h-60 overflow-y-auto rounded-[10px] border border-[#E2E8F0] bg-white p-1 shadow-[0_12px_30px_-6px_rgba(15,23,42,0.16),0_4px_12px_-2px_rgba(15,23,42,0.08)] animate-dropdown-in',
+                menuPos.openUpward ? 'origin-bottom' : 'origin-top'
+              )}
             >
               {allOptions.length === 0 ? (
                 <div className="px-3 py-2 text-xs text-slate-400">No options available</div>
@@ -288,10 +294,10 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
                       className={cn(
                         'flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left text-sm transition-colors',
                         isSelected
-                          ? 'bg-[#123B32]/10 font-medium text-[#123B32]'
+                          ? 'bg-[#123B32]/10 font-semibold text-[#123B32]'
                           : isHighlighted
-                          ? 'bg-slate-100 text-slate-900'
-                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                          ? 'bg-slate-100 font-medium text-slate-900'
+                          : 'font-medium text-slate-800 hover:bg-slate-100/80 hover:text-slate-950'
                       )}
                     >
                       <span className="truncate">{opt.label}</span>

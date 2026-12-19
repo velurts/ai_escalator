@@ -18,8 +18,13 @@ interface BackendAdmin {
   id: number | string;
   name: string;
   username: string;
+  password?: string;
   role?: string;
   orgId?: number | string | null;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
   isActive?: boolean;
   lastLoginAt?: string | null;
   createdAt?: string;
@@ -49,11 +54,19 @@ export interface CreateAdminPayload {
   username: string;
   password: string;
   orgIds: Array<number | string>;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
 }
 
 export interface UpdateAdminPayload {
   name?: string;
   username?: string;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
 }
 
 export interface UpdateAdminOrganizationsPayload {
@@ -69,6 +82,20 @@ function normalizeOrgIds(orgIds: Array<number | string>): Array<number | string>
   return unique.map((id) => (/^\d+$/.test(id) ? Number(id) : id));
 }
 
+function normalizeEmails(emails?: string[]): string[] | undefined {
+  if (emails === undefined) return undefined;
+  return Array.from(
+    new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))
+  ).slice(0, 5);
+}
+
+function normalizeMobile(mobile?: string | null): string | null | undefined {
+  if (mobile === undefined) return undefined;
+  if (mobile === null) return null;
+  const cleaned = mobile.replace(/[\s-]+/g, '').trim();
+  return cleaned ? cleaned : null;
+}
+
 function mapBackendAdmin(raw: BackendAdmin): AdminAccount {
   const isActive = typeof raw.isActive === 'boolean' ? raw.isActive : true;
   const status: EntityStatus = isActive ? 'Active' : 'Inactive';
@@ -77,8 +104,13 @@ function mapBackendAdmin(raw: BackendAdmin): AdminAccount {
     id: String(raw.id),
     name: raw.name,
     username: raw.username,
+    password: raw.password,
     role: raw.role ?? 'ADMIN',
     orgId: raw.orgId !== null && raw.orgId !== undefined ? String(raw.orgId) : null,
+    emails: Array.isArray(raw.emails) ? raw.emails : [],
+    mobile: raw.mobile ?? null,
+    emailNotificationEnabled: Boolean(raw.emailNotificationEnabled),
+    smsNotificationEnabled: Boolean(raw.smsNotificationEnabled),
     isActive,
     status,
     lastLoginAt: raw.lastLoginAt ?? null,
@@ -154,14 +186,24 @@ export const adminService = {
   },
 
   async createAdmin(payload: CreateAdminPayload): Promise<AdminAccount> {
+    const body: CreateAdminPayload = {
+      name: payload.name.trim(),
+      username: payload.username.trim().toLowerCase(),
+      password: payload.password, // Do not trim password
+      orgIds: normalizeOrgIds(payload.orgIds),
+    };
+    if (payload.emails !== undefined) body.emails = normalizeEmails(payload.emails);
+    if (payload.mobile !== undefined) body.mobile = normalizeMobile(payload.mobile);
+    if (payload.emailNotificationEnabled !== undefined) {
+      body.emailNotificationEnabled = Boolean(payload.emailNotificationEnabled);
+    }
+    if (payload.smsNotificationEnabled !== undefined) {
+      body.smsNotificationEnabled = Boolean(payload.smsNotificationEnabled);
+    }
+
     const res = await apiClient.post<APIResponse<BackendAdmin>>(
       API_CONFIG.endpoints.ADMINS.create,
-      {
-        name: payload.name.trim(),
-        username: payload.username.trim().toLowerCase(),
-        password: payload.password, // Do not trim password
-        orgIds: normalizeOrgIds(payload.orgIds),
-      }
+      body
     );
     return mapBackendAdmin(res.data.data);
   },
@@ -170,6 +212,14 @@ export const adminService = {
     const body: UpdateAdminPayload = {};
     if (payload.name !== undefined) body.name = payload.name.trim();
     if (payload.username !== undefined) body.username = payload.username.trim().toLowerCase();
+    if (payload.emails !== undefined) body.emails = normalizeEmails(payload.emails);
+    if (payload.mobile !== undefined) body.mobile = normalizeMobile(payload.mobile);
+    if (payload.emailNotificationEnabled !== undefined) {
+      body.emailNotificationEnabled = Boolean(payload.emailNotificationEnabled);
+    }
+    if (payload.smsNotificationEnabled !== undefined) {
+      body.smsNotificationEnabled = Boolean(payload.smsNotificationEnabled);
+    }
 
     const res = await apiClient.patch<APIResponse<BackendAdmin>>(
       API_CONFIG.endpoints.ADMINS.update(id),
@@ -198,5 +248,12 @@ export const adminService = {
       { isActive: Boolean(payload.isActive) }
     );
     return mapBackendAdmin(res.data.data);
+  },
+
+  async deleteAdmin(id: string): Promise<{ id: string }> {
+    const res = await apiClient.delete<APIResponse<{ id: number | string }>>(
+      API_CONFIG.endpoints.ADMINS.remove(id)
+    );
+    return { id: String(res.data.data?.id ?? id) };
   },
 };

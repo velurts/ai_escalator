@@ -5,12 +5,9 @@ import {
   Building2,
   Camera,
   FileText,
-  GitBranch,
   LayoutDashboard,
-  MapPin,
-  Settings,
+  RotateCcw,
   ShieldAlert,
-  User as UserIcon,
   Users,
   Video,
 } from 'lucide-react';
@@ -37,33 +34,45 @@ export const SUPER_ADMIN_NAV_ITEMS: NavGroupItem[] = [
     icon: Building2,
     to: ROUTES.SUPER_ADMIN.ORGANIZATIONS,
   },
-  { id: 'sites', label: 'Site Management', icon: MapPin, to: ROUTES.SUPER_ADMIN.SITES },
   { id: 'users', label: 'User Management', icon: Users, to: ROUTES.SUPER_ADMIN.USERS },
-  { id: 'cameras', label: 'Camera Management', icon: Camera, to: ROUTES.SUPER_ADMIN.CAMERAS },
+  { id: 'alerts', label: 'Alerts', icon: AlertTriangle, to: ROUTES.SUPER_ADMIN.ALERTS },
+  { id: 'cameras', label: 'Device Management', icon: Camera, to: ROUTES.SUPER_ADMIN.CAMERAS },
   {
-    id: 'camera-assignment',
-    label: 'Camera Assignment',
-    icon: GitBranch,
-    to: ROUTES.SUPER_ADMIN.CAMERA_ASSIGNMENT,
+    id: 'device-health',
+    label: 'Device Health',
+    icon: Activity,
+    to: ROUTES.SUPER_ADMIN.DEVICE_HEALTH,
+  },
+  {
+    id: 'returned-devices',
+    label: 'Returned Devices',
+    icon: RotateCcw,
+    to: ROUTES.SUPER_ADMIN.RETURNED_DEVICES,
   },
 ];
 
 export const ADMIN_NAV_ITEMS: NavGroupItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, to: ROUTES.ADMIN.DASHBOARD },
+  {
+    id: 'organizations',
+    label: 'Organizations',
+    icon: Building2,
+    to: ROUTES.ADMIN.ORGANIZATIONS,
+  },
   { id: 'users', label: 'User Management', icon: Users, to: ROUTES.ADMIN.USERS },
   { id: 'monitoring', label: 'Camera Monitoring', icon: Video, to: ROUTES.ADMIN.MONITORING },
-  { id: 'camera-events', label: 'Camera Events', icon: Activity, to: ROUTES.ADMIN.CAMERA_EVENTS },
+  { id: 'device-status', label: 'Device Status', icon: Activity, to: ROUTES.ADMIN.DEVICE_STATUS },
+  { id: 'alerts', label: 'Alerts', icon: AlertTriangle, to: ROUTES.ADMIN.ALERTS },
   { id: 'faults', label: 'Fault Monitoring', icon: ShieldAlert, to: ROUTES.ADMIN.FAULTS },
   { id: 'reports', label: 'Reports', icon: FileText, to: ROUTES.ADMIN.REPORTS },
-  { id: 'settings', label: 'Settings', icon: Settings, to: ROUTES.ADMIN.SETTINGS },
 ];
 
 export const USER_NAV_ITEMS: NavGroupItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, to: ROUTES.USER.DASHBOARD },
   { id: 'monitoring', label: 'Live Monitoring', icon: Video, to: ROUTES.USER.MONITORING },
+  { id: 'device-status', label: 'Device Status', icon: Activity, to: ROUTES.USER.DEVICE_STATUS },
   { id: 'cameras', label: 'Camera View', icon: Camera, to: ROUTES.USER.CAMERAS },
   { id: 'faults', label: 'Fault Monitoring', icon: ShieldAlert, to: ROUTES.USER.FAULTS },
   { id: 'alerts', label: 'Alerts', icon: AlertTriangle, to: ROUTES.USER.ALERTS },
   { id: 'reports', label: 'Reports', icon: FileText, to: ROUTES.USER.REPORTS },
-  { id: 'profile', label: 'Profile', icon: UserIcon, to: ROUTES.USER.PROFILE },
 ];

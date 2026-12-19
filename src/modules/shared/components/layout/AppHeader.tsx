@@ -1,35 +1,56 @@
 import { useState } from 'react';
-import { KeyRound, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, User as UserIcon } from 'lucide-react';
+import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
+import {
+  ArrowLeft,
+  Building2,
+  KeyRound,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  User as UserIcon,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ChangePasswordDialog } from '@/modules/shared/components/common/ChangePasswordDialog';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
-import { Input } from '@/modules/shared/components/ui/input';
 import { ROUTES } from '@/config/routes';
+import { useAuth } from '@/modules/shared/hooks/useAuth';
+import { queryClient } from '@/modules/shared/queries/queryClient';
 import { authService } from '@/modules/shared/services/authService';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
-import { setGlobalSearch } from '@/redux/slices/filterSlice';
 import { setMobileMenuOpen, toggleSidebar } from '@/redux/slices/uiSlice';
+import rtslogo from '../../../../assets/icons/rts_logo.png';
 
-interface AppHeaderProps {
-  settingsPath?: string;
-}
-
-export function AppHeader({ settingsPath }: AppHeaderProps) {
+export function AppHeader() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const user = useAppSelector((s) => s.auth.user);
+  const { user, isAdmin, isUser } = useAuth();
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed);
-  const globalSearch = useAppSelector((s) => s.filter.globalSearch);
+  const selectedOrgId = useAppSelector((s) => s.auth.selectedOrgId);
 
-  const [profileOpen, setProfileOpen] = useState(false);
+  const adminOrgs = user?.orgs ?? [];
+  const canSwitchOrg = isAdmin && adminOrgs.length > 1;
+  const activeAdminOrg = isAdmin
+    ? adminOrgs.find((o) => o.id === selectedOrgId) ?? null
+    : null;
+
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
-  const handleLogout = () => {
-    void authService.logout().catch(() => undefined);
-    dispatch(clearSession());
-    navigate(ROUTES.LOGIN);
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await authService.logout().catch(() => undefined);
+      queryClient.clear();
+      dispatch(clearSession());
+      setLogoutConfirmOpen(false);
+      navigate(ROUTES.LOGIN, { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -39,7 +60,7 @@ export function AppHeader({ settingsPath }: AppHeaderProps) {
         <button
           type="button"
           onClick={() => dispatch(setMobileMenuOpen(true))}
-          className="rounded-[8px] p-2 text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer"
+          className="rounded-[8px] p-2 text-slate-600 transition-colors hover:bg-slate-100 lg:hidden cursor-pointer"
           aria-label="Open menu"
         >
           <Menu className="h-5 w-5" />
@@ -49,97 +70,100 @@ export function AppHeader({ settingsPath }: AppHeaderProps) {
         <button
           type="button"
           onClick={() => dispatch(toggleSidebar())}
-          className="hidden rounded-[8px] p-2 text-slate-500 hover:bg-slate-100 lg:inline-flex cursor-pointer"
+          className="hidden rounded-[8px] p-2 text-slate-500 transition-colors hover:bg-slate-100 lg:inline-flex cursor-pointer"
           aria-label="Toggle sidebar"
         >
           {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
         </button>
 
-        {/* Global Search */}
-        <div className="relative hidden max-w-md flex-1 sm:block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <Input
-            value={globalSearch}
-            onChange={(e) => dispatch(setGlobalSearch(e.target.value))}
-            placeholder="Search cameras, sites, faults, alerts..."
-            className="pl-9 bg-slate-50/70"
-          />
-        </div>
+        {/* Admin Switch Organization Back Button (multi-org only) */}
+        {canSwitchOrg && (
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.ADMIN.SELECT_ORGANIZATION)}
+            className="inline-flex min-w-0 items-center gap-2 rounded-[8px] border border-[#CBD5E1] bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800 transition-colors hover:border-[#123B32] hover:bg-emerald-50 hover:text-[#123B32] cursor-pointer"
+            title="Switch organization"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline shrink-0">Switch Org</span>
+            {activeAdminOrg && (
+              <>
+                <span className="hidden text-slate-300 sm:inline">|</span>
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-[#123B32]" />
+                <span className="truncate max-w-[140px] sm:max-w-[220px]">
+                  {activeAdminOrg.name}
+                </span>
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       <div className="flex items-center gap-2">
         {/* Profile Dropdown */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => {
-              setProfileOpen((p) => !p);
-            }}
-            className="flex items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 hover:bg-slate-100 cursor-pointer"
-          >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#123B32] text-xs font-bold text-white">
-              {user?.fullName
-                ?.split(' ')
-                .map((p) => p[0])
-                .slice(0, 2)
-                .join('') ?? 'VG'}
-            </div>
-            <div className="hidden text-left sm:block">
-              <p className="text-xs font-semibold text-slate-900 leading-tight">{user?.fullName}</p>
-              <p className="text-[11px] text-slate-500 leading-tight">{user?.role}</p>
-            </div>
-          </button>
-
-          {profileOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-[12px] border border-[#E2E8F0] bg-white p-1.5 shadow-lg z-50">
-              <div className="border-b border-[#E2E8F0] px-3 py-2 mb-1">
-                <p className="text-xs font-semibold text-slate-900">{user?.fullName}</p>
-                <p className="truncate text-[11px] text-slate-500">@{user?.username}</p>
+        <DropdownMenuPrimitive.Root>
+          <DropdownMenuPrimitive.Trigger asChild>
+            <button
+              type="button"
+              className="flex items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123B32] cursor-pointer"
+            >
+              <div className="flex items-center justify-center rounded-full text-xs font-bold text-white">
+                <img src={rtslogo} alt="" className="h-10 w-10" />
               </div>
-              {settingsPath && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileOpen(false);
-                    navigate(settingsPath);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-[8px] px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer"
+              <div className="hidden text-left sm:block">
+                <p className="text-sm font-bold text-slate-900 leading-tight">
+                  {user?.fullName}
+                </p>
+                <p className="text-xs font-semibold text-slate-600 leading-tight">{user?.role}</p>
+              </div>
+            </button>
+          </DropdownMenuPrimitive.Trigger>
+
+          <DropdownMenuPrimitive.Portal>
+            <DropdownMenuPrimitive.Content
+              align="end"
+              sideOffset={8}
+              className="z-40 w-60 origin-top-right rounded-[10px] border border-[#E2E8F0] bg-white p-1.5 shadow-lg focus:outline-none data-[state=open]:animate-dropdown-in data-[state=closed]:animate-dropdown-out"
+            >
+              <div className="border-b border-[#E2E8F0] px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <UserIcon className="h-4 w-4 text-slate-400 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-slate-900">
+                      {user?.fullName}
+                    </p>
+                    <p className="truncate text-xs font-medium text-slate-600">{user?.role}</p>
+                    {isUser && user?.organizationName && (
+                      <p className="truncate text-xs font-semibold text-[#123B32]">
+                        {user.organizationName}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-1 space-y-0.5">
+                <DropdownMenuPrimitive.Item
+                  onSelect={() => setChangePasswordOpen(true)}
+                  className="flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-sm font-semibold text-slate-800 outline-none transition-colors hover:bg-slate-100 focus:bg-slate-100 cursor-pointer"
                 >
-                  <UserIcon className="h-3.5 w-3.5" />
-                  Settings &amp; Profile
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileOpen(false);
-                  setChangePasswordOpen(true);
-                }}
-                className="flex w-full items-center gap-2 rounded-[8px] px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                Change Password
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileOpen(false);
-                  setLogoutConfirmOpen(true);
-                }}
-                className="flex w-full items-center gap-2 rounded-[8px] px-3 py-2 text-xs text-red-600 hover:bg-red-50 cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Logout
-              </button>
-            </div>
-          )}
-        </div>
+                  <KeyRound className="h-4 w-4 text-slate-600" />
+                  Change password
+                </DropdownMenuPrimitive.Item>
+                <DropdownMenuPrimitive.Item
+                  onSelect={() => setLogoutConfirmOpen(true)}
+                  className="flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-sm font-semibold text-red-700 outline-none transition-colors hover:bg-red-50 focus:bg-red-50 cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4 text-red-500" />
+                  Logout
+                </DropdownMenuPrimitive.Item>
+              </div>
+            </DropdownMenuPrimitive.Content>
+          </DropdownMenuPrimitive.Portal>
+        </DropdownMenuPrimitive.Root>
       </div>
 
-      <ChangePasswordDialog
-        open={changePasswordOpen}
-        onOpenChange={setChangePasswordOpen}
-      />
+      <ChangePasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
 
       <ConfirmDialog
         open={logoutConfirmOpen}
@@ -148,10 +172,8 @@ export function AppHeader({ settingsPath }: AppHeaderProps) {
         description="Are you sure you want to log out of your account?"
         confirmLabel="Logout"
         variant="destructive"
-        onConfirm={() => {
-          setLogoutConfirmOpen(false);
-          handleLogout();
-        }}
+        isLoading={loggingOut}
+        onConfirm={() => void handleLogout()}
       />
     </header>
   );

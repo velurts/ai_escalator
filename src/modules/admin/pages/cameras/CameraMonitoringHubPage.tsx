@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/modules/shared/components/ui/tabs';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { ROUTES } from '@/config/routes';
+import { AdminLiveMonitoringView } from '@/modules/admin/pages/cameras/AdminLiveMonitoringView';
 import { CamerasPage } from '@/modules/shared/pages/cameras/CamerasPage';
-import { CameraStatusPage } from '@/modules/shared/pages/cameras/CameraStatusPage';
-import { LiveMonitoringPage } from '@/modules/shared/pages/monitoring/LiveMonitoringPage';
+import { useAppSelector } from '@/redux/hooks';
 import type { EquipmentTypeFilter } from '@/modules/shared/types';
 
 interface CameraMonitoringHubPageProps {
-  defaultTab?: 'live' | 'list' | 'status';
+  defaultTab?: 'live' | 'list';
   defaultEquipmentType?: EquipmentTypeFilter;
 }
 
@@ -16,17 +16,17 @@ export function CameraMonitoringHubPage({
   defaultTab = 'live',
   defaultEquipmentType = 'ALL',
 }: CameraMonitoringHubPageProps) {
-  const [activeTab, setActiveTab] = useState<'live' | 'list' | 'status'>(defaultTab);
+  const [activeTab, setActiveTab] = useState<'live' | 'list'>(defaultTab);
+  const selectedOrgId = useAppSelector((s) => s.auth.selectedOrgId) ?? '';
 
   return (
     <Tabs
       value={activeTab}
-      onValueChange={(v) => setActiveTab(v as 'live' | 'list' | 'status')}
+      onValueChange={(v) => setActiveTab(v as 'live' | 'list')}
       className="space-y-5"
     >
       <PageHeader
         title="Camera Monitoring"
-        description="View all live Lift & Escalator camera feeds, inspect camera details, and monitor operational status."
         breadcrumbs={[
           { label: 'Dashboard', to: ROUTES.ADMIN.DASHBOARD },
           { label: 'Camera Monitoring' },
@@ -35,26 +35,25 @@ export function CameraMonitoringHubPage({
           <TabsList>
             <TabsTrigger value="live">All Camera View</TabsTrigger>
             <TabsTrigger value="list">Camera List</TabsTrigger>
-            <TabsTrigger value="status">Camera Status</TabsTrigger>
           </TabsList>
         }
       />
 
       <TabsContent value="live" className="mt-0">
-        <LiveMonitoringPage
-          isAdmin={false}
-          defaultLayout="4"
+        <AdminLiveMonitoringView
+          key={`live-${selectedOrgId}-${defaultEquipmentType}`}
+          orgId={selectedOrgId}
           defaultEquipmentType={defaultEquipmentType}
-          embedded
         />
       </TabsContent>
 
       <TabsContent value="list" className="mt-0">
-        <CamerasPage panelMode="admin" embedded />
-      </TabsContent>
-
-      <TabsContent value="status" className="mt-0">
-        <CameraStatusPage embedded />
+        <CamerasPage
+          key={`cam-list-${selectedOrgId}`}
+          panelMode="admin"
+          fixedOrgId={selectedOrgId}
+          embedded
+        />
       </TabsContent>
     </Tabs>
   );

@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ChevronDown, ChevronRight, LogOut, X } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { NavGroupItem } from '@/modules/shared/constants/navigation';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { ROUTES } from '@/config/routes';
+import { queryClient } from '@/modules/shared/queries/queryClient';
 import { authService } from '@/modules/shared/services/authService';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { clearSession } from '@/redux/slices/authSlice';
@@ -24,6 +26,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
   const mobileOpen = useAppSelector((s) => s.ui.mobileMenuOpen);
 
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -39,11 +42,19 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
     setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const handleLogout = () => {
-    void authService.logout().catch(() => undefined);
-    dispatch(clearSession());
-    dispatch(setMobileMenuOpen(false));
-    navigate(ROUTES.LOGIN);
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await authService.logout().catch(() => undefined);
+      queryClient.clear();
+      dispatch(clearSession());
+      dispatch(setMobileMenuOpen(false));
+      setLogoutConfirmOpen(false);
+      navigate(ROUTES.LOGIN, { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const sidebarContent = (
@@ -51,16 +62,13 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          {/* <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[#16A36A] text-white shadow-xs">
-            <ShieldCheck className="h-5 w-5" />
-          </div> */}
           <div>
             <img src={logo} className="w-10" alt="" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-tight text-white">AI Escalator</p>
-              <p className="truncate text-[11px] font-medium text-emerald-200/80">{panelLabel}</p>
+              <p className="truncate text-[15px] font-bold tracking-tight text-white">AI Escalator</p>
+              <p className="truncate text-xs font-semibold text-emerald-200">{panelLabel}</p>
             </div>
           )}
         </div>
@@ -86,7 +94,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
                 onClick={() => dispatch(setMobileMenuOpen(false))}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 rounded-[8px] px-3 py-2 text-xs font-medium transition-colors',
+                    'flex items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm font-semibold transition-colors',
                     isActive
                       ? 'bg-[#16A36A] text-white shadow-xs'
                       : 'text-slate-200/90 hover:bg-white/10 hover:text-white',
@@ -116,7 +124,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
                   }
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-xs font-medium transition-colors cursor-pointer',
+                  'flex w-full items-center justify-between rounded-[8px] px-3 py-2.5 text-sm font-semibold transition-colors cursor-pointer',
                   isGroupActive
                     ? 'bg-[#1A5246] text-white'
                     : 'text-slate-200/90 hover:bg-white/10 hover:text-white',
@@ -146,7 +154,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
                       onClick={() => dispatch(setMobileMenuOpen(false))}
                       className={({ isActive }) =>
                         cn(
-                          'block rounded-[6px] px-2.5 py-1.5 text-xs transition-colors',
+                          'block rounded-[6px] px-2.5 py-2 text-[13px] transition-colors',
                           isActive
                             ? 'bg-[#16A36A] font-semibold text-white'
                             : 'text-slate-300 hover:bg-white/10 hover:text-white'
@@ -186,7 +194,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden lg:block shrink-0 transition-all duration-200',
+          'hidden lg:block shrink-0 transition-[width] duration-200 ease-out',
           collapsed ? 'w-[72px]' : 'w-[260px]'
         )}
       >
@@ -194,15 +202,21 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
       </aside>
 
       {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-900/50"
-            onClick={() => dispatch(setMobileMenuOpen(false))}
-          />
-          <div className="relative z-10 w-[260px] max-w-[85vw] h-full">{sidebarContent}</div>
-        </div>
-      )}
+      <DialogPrimitive.Root
+        open={mobileOpen}
+        onOpenChange={(open) => dispatch(setMobileMenuOpen(open))}
+      >
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] lg:hidden data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out" />
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="fixed inset-y-0 left-0 z-50 w-[260px] max-w-[85vw] h-full focus:outline-none lg:hidden data-[state=open]:animate-drawer-left-in data-[state=closed]:animate-drawer-left-out"
+          >
+            <DialogPrimitive.Title className="sr-only">Navigation Menu</DialogPrimitive.Title>
+            {sidebarContent}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       <ConfirmDialog
         open={logoutConfirmOpen}
@@ -211,10 +225,8 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
         description="Are you sure you want to log out of your account?"
         confirmLabel="Logout"
         variant="destructive"
-        onConfirm={() => {
-          setLogoutConfirmOpen(false);
-          handleLogout();
-        }}
+        isLoading={loggingOut}
+        onConfirm={() => void handleLogout()}
       />
     </>
   );

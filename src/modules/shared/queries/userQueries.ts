@@ -4,6 +4,7 @@ import type {
   CreateUserPayload,
   ListQueryParams,
   ResetUserPasswordPayload,
+  UpdateUserAccessPayload,
   UpdateUserPayload,
   UpdateUserStatusPayload,
 } from '@/modules/shared/types';
@@ -12,12 +13,14 @@ export const userKeys = {
   all: ['users'] as const,
   list: (params?: UserListParams | ListQueryParams) => ['users', 'list', params] as const,
   details: (id: string) => ['users', 'details', id] as const,
+  access: (id: string) => ['users', 'access', id] as const,
 };
 
-export function useUsers(params?: UserListParams | ListQueryParams) {
+export function useUsers(params?: UserListParams | ListQueryParams, enabled = true) {
   return useQuery({
     queryKey: userKeys.list(params),
     queryFn: () => userService.getUsers(params),
+    enabled,
   });
 }
 
@@ -25,6 +28,14 @@ export function useUser(id: string) {
   return useQuery({
     queryKey: userKeys.details(id),
     queryFn: () => userService.getUserById(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function useUserAccess(id: string) {
+  return useQuery({
+    queryKey: userKeys.access(id),
+    queryFn: () => userService.getUserAccess(id),
     enabled: Boolean(id),
   });
 }
@@ -51,6 +62,17 @@ export function useUpdateUser() {
   });
 }
 
+export function useDeleteUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => userService.deleteUser(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: userKeys.all });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
 export function useUpdateUserStatus() {
   const qc = useQueryClient();
   return useMutation({
@@ -70,6 +92,19 @@ export function useResetUserPassword() {
       userService.resetUserPassword(id, payload),
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: userKeys.details(variables.id) });
+    },
+  });
+}
+
+export function useUpdateUserAccess() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateUserAccessPayload }) =>
+      userService.updateUserAccess(id, payload),
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: userKeys.all });
+      qc.invalidateQueries({ queryKey: userKeys.details(variables.id) });
+      qc.invalidateQueries({ queryKey: userKeys.access(variables.id) });
     },
   });
 }
