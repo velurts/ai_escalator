@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Plus,
   Power,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -41,11 +42,12 @@ import {
   useAdmin,
   useAdmins,
   useCreateAdmin,
+  useDeleteAdmin,
   useUpdateAdmin,
   useUpdateAdminOrganizations,
   useUpdateAdminStatus,
 } from '@/modules/super-admin/queries/adminQueries';
-import { useOrganizations } from '@/modules/super-admin/queries/organizationQueries';
+import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import {
   getAdminErrorMessage,
   type UpdateAdminPayload,
@@ -98,23 +100,23 @@ const editSchema = z
         USERNAME_REGEX,
         'Username may contain only lowercase letters, numbers, dots, underscores, and hyphens'
       ),
-    newPassword: z
-      .string()
-      .refine((val) => val === '' || (val.length >= 6 && val.length <= 64), {
-        message: 'Password must be between 6 and 64 characters',
-      })
-      .optional(),
   })
   .refine((data) => Boolean(data.name) || Boolean(data.username), {
     message: 'At least one field must be provided',
   });
 
-const resetPasswordSchema = z.object({
-  newPassword: z
-    .string()
-    .min(6, 'Password must be between 6 and 64 characters')
-    .max(64, 'Password must be between 6 and 64 characters'),
-});
+const resetPasswordSchema = z
+  .object({
+    newPassword: z
+      .string()
+      .min(6, 'Password must be between 6 and 64 characters')
+      .max(64, 'Password must be between 6 and 64 characters'),
+    confirmPassword: z.string().min(1, 'Please confirm the new password'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
 
 type CreateValues = z.infer<typeof createSchema>;
 type EditValues = z.infer<typeof editSchema>;
@@ -159,13 +161,11 @@ export function AdminsTab() {
   const [createNotif, setCreateNotif] = useState<NotificationDraft>(emptyNotificationDraft);
 
   const [editingAdminId, setEditingAdminId] = useState('');
-  const [showEditPassword, setShowEditPassword] = useState(false);
   const [editNotif, setEditNotif] = useState<NotificationDraft>(emptyNotificationDraft);
   const [pendingEdit, setPendingEdit] = useState<{
     id: string;
     name: string;
     payload: UpdateAdminPayload;
-    newPassword?: string;
   } | null>(null);
 
   const [orgModalAdminId, setOrgModalAdminId] = useState('');
@@ -174,8 +174,8 @@ export function AdminsTab() {
   const [selectedOrgIds, setSelectedOrgIds] = useState<string[]>([]);
   const [confirmOrgReplaceOpen, setConfirmOrgReplaceOpen] = useState(false);
 
-  const [detailId, setDetailId] = useState('');
   const [togglingAdmin, setTogglingAdmin] = useState<AdminAccount | null>(null);
+  const [deletingAdmin, setDeletingAdmin] = useState<AdminAccount | null>(null);
   const [resetPasswordAdmin, setResetPasswordAdmin] = useState<AdminAccount | null>(null);
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
@@ -187,14 +187,10 @@ export function AdminsTab() {
     status: statusFilter === 'ALL' ? 'all' : statusFilter,
   });
 
-  const { data: orgsData, isLoading: orgsLoading } = useOrganizations({
-    page: 1,
-    pageSize: 100,
+  const { data: orgs = [], isLoading: orgsLoading } = useAllOrganizations({
     status: 'all',
   });
-  const orgs = orgsData?.items ?? [];
 
-  const detailQuery = useAdmin(detailId);
   const editQuery = useAdmin(editingAdminId);
   const orgModalAdminQuery = useAdmin(orgModalAdminId);
 
@@ -202,6 +198,7 @@ export function AdminsTab() {
   const updateMutation = useUpdateAdmin();
   const updateOrgsMutation = useUpdateAdminOrganizations();
   const statusMutation = useUpdateAdminStatus();
+  const deleteMutation = useDeleteAdmin();
   const resetPasswordMutation = useResetUserPassword();
 
   const createForm = useForm<CreateValues>({
@@ -211,18 +208,18 @@ export function AdminsTab() {
 
   const editForm = useForm<EditValues>({
     resolver: zodResolver(editSchema),
-    defaultValues: { name: '', username: '', newPassword: '' },
+    defaultValues: { name: '', username: '' },
   });
 
   const resetPasswordForm = useForm<ResetPasswordValues>({
     resolver: zodResolver(resetPasswordSchema),
-    defaultValues: { newPassword: '' },
+    defaultValues: { newPassword: '', confirmPassword: '' },
   });
 
   useEffect(() => {
     if (editingAdminId && editQuery.data) {
       const admin = editQuery.data;
-      editForm.reset({ name: admin.name, username: admin.username, newPassword: '' });
+      editForm.reset({ name: admin.name, username: admin.username });
     }
   }, [editingAdminId, editQuery.data, editForm]);
 
@@ -276,8 +273,7 @@ export function AdminsTab() {
 
   const openEditModal = (admin: AdminAccount) => {
     setPendingEdit(null);
-    setShowEditPassword(false);
-    editForm.reset({ name: admin.name, username: admin.username, newPassword: '' });
+    editForm.reset({ name: admin.name, username: admin.username });
     setEditNotif({
       emails: admin.emails ?? [],
       emailInput: '',
@@ -301,8 +297,12 @@ export function AdminsTab() {
   };
 
   const openResetPasswordModal = (admin: AdminAccount) => {
+    if (currentUser?.id === admin.id) {
+      toast.info('Use Change Password from your profile menu to update your own password.');
+      return;
+    }
     setShowResetPassword(false);
-    resetPasswordForm.reset({ newPassword: '' });
+    resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
     setResetPasswordAdmin(admin);
   };
 
@@ -432,10 +432,7 @@ export function AdminsTab() {
       payload.smsNotificationEnabled = editNotif.smsNotificationEnabled;
     }
 
-    const newPassword = values.newPassword ?? '';
-    const hasPasswordChange = newPassword.length > 0 && currentUser?.id !== loaded.id;
-
-    if (Object.keys(payload).length === 0 && !hasPasswordChange) {
+    if (Object.keys(payload).length === 0) {
       toast.info('No changes to save.');
       return;
     }
@@ -444,23 +441,13 @@ export function AdminsTab() {
       id: loaded.id,
       name: values.name.trim(),
       payload,
-      ...(hasPasswordChange ? { newPassword } : {}),
     });
   };
 
   const confirmEdit = async () => {
-    if (!pendingEdit || updateMutation.isPending || resetPasswordMutation.isPending) return;
-    const hasProfileChange = Object.keys(pendingEdit.payload).length > 0;
+    if (!pendingEdit || updateMutation.isPending) return;
     try {
-      if (hasProfileChange) {
-        await updateMutation.mutateAsync({ id: pendingEdit.id, payload: pendingEdit.payload });
-      }
-      if (pendingEdit.newPassword) {
-        await resetPasswordMutation.mutateAsync({
-          id: pendingEdit.id,
-          payload: { newPassword: pendingEdit.newPassword },
-        });
-      }
+      await updateMutation.mutateAsync({ id: pendingEdit.id, payload: pendingEdit.payload });
       const updatedName = pendingEdit.name;
       setPendingEdit(null);
       setEditingAdminId('');
@@ -470,9 +457,7 @@ export function AdminsTab() {
       });
     } catch (err) {
       const normalized = normalizeApiError(err);
-      const msg = hasProfileChange
-        ? getAdminErrorMessage(err, 'Unable to update Admin account.')
-        : getUserErrorMessage(err, 'Unable to update Admin password.');
+      const msg = getAdminErrorMessage(err, 'Unable to update Admin account.');
       if (normalized.status === 409) {
         editForm.setError('username', { message: 'Username already taken.' });
       } else if (msg.toLowerCase().includes('email notification')) {
@@ -542,7 +527,7 @@ export function AdminsTab() {
         payload: { newPassword: values.newPassword },
       });
       const name = resetPasswordAdmin.name;
-      resetPasswordForm.reset({ newPassword: '' });
+      resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
       setResetPasswordAdmin(null);
       setSuccessInfo({
         title: 'Password Reset',
@@ -555,15 +540,17 @@ export function AdminsTab() {
 
   const columns: ColumnDef<AdminAccount>[] = [
     {
-      key: 'name',
-      header: 'Admin',
+      key: 'username',
+      header: 'Username',
       render: (a) => (
-        <div className="flex items-center gap-2.5">
-          <div>
-            <p className="font-semibold text-slate-900">{a.name}</p>
-            <p className="text-xs text-slate-500">@{a.username}</p>
-          </div>
-        </div>
+        <span className="font-semibold text-slate-900">{a.username}</span>
+      ),
+    },
+    {
+      key: 'password',
+      header: 'Password',
+      render: (a) => (
+        <span className="font-mono text-[15px] text-slate-800">{a.password || '—'}</span>
       ),
     },
     {
@@ -571,14 +558,14 @@ export function AdminsTab() {
       header: 'Assigned Organizations',
       render: (a) =>
         a.organizations.length > 0 ? (
-          <div className="flex flex-wrap gap-1 max-w-[260px]">
+          <div className="flex flex-wrap gap-1.5 min-w-[220px] max-w-[360px]">
             {a.organizations.map((org) => (
               <span
                 key={org.id}
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${
                   org.isActive
                     ? 'bg-emerald-50 text-[#123B32] border border-emerald-200'
-                    : 'bg-slate-100 text-slate-500 border border-slate-200'
+                    : 'bg-slate-100 text-slate-600 border border-slate-200'
                 }`}
               >
                 {org.name}
@@ -587,7 +574,7 @@ export function AdminsTab() {
             ))}
           </div>
         ) : (
-          <span className="text-xs text-slate-400">No organizations assigned</span>
+          <span className="text-[14px] text-slate-500">No organizations assigned</span>
         ),
     },
     {
@@ -635,7 +622,7 @@ export function AdminsTab() {
       key: 'lastLoginAt',
       header: 'Last Login',
       render: (a) => (
-        <span className="text-xs text-slate-500">
+        <span className="text-[14px] text-slate-600">
           {a.lastLoginAt ? formatDateTime(a.lastLoginAt) : 'Never'}
         </span>
       ),
@@ -643,7 +630,7 @@ export function AdminsTab() {
     {
       key: 'createdAt',
       header: 'Created',
-      render: (a) => <span className="text-xs text-slate-500">{formatDate(a.createdAt)}</span>,
+      render: (a) => <span className="text-[14px] text-slate-600">{formatDate(a.createdAt)}</span>,
     },
     {
       key: 'actions',
@@ -652,14 +639,6 @@ export function AdminsTab() {
         const isSelf = currentUser?.id === a.id;
         return (
           <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button
-              variant="ghost"
-              size="icon"
-              title="View details"
-              onClick={() => setDetailId(a.id)}
-            >
-              <Eye className="h-4 w-4" />
-            </Button>
             <Button variant="ghost" size="icon" title="Edit" onClick={() => openEditModal(a)}>
               <Edit className="h-4 w-4" />
             </Button>
@@ -670,14 +649,6 @@ export function AdminsTab() {
               onClick={() => openManageOrgsModal(a)}
             >
               <Building2 className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              title="Reset password"
-              onClick={() => openResetPasswordModal(a)}
-            >
-              <KeyRound className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
@@ -694,6 +665,17 @@ export function AdminsTab() {
             >
               <Power className="h-4 w-4" />
             </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-red-600 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
+              title={isSelf ? 'Cannot delete your own account' : 'Delete admin'}
+              aria-label={`Delete ${a.name}`}
+              disabled={deleteMutation.isPending || isSelf}
+              onClick={() => setDeletingAdmin(a)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
           </div>
         );
       },
@@ -705,14 +687,14 @@ export function AdminsTab() {
     setter: React.Dispatch<React.SetStateAction<NotificationDraft>>,
     idPrefix: string
   ) => (
-    <div className="space-y-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+    <div className="space-y-4 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
       <p className="text-xs font-semibold text-slate-700">Notification Settings</p>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor={`${idPrefix}-email-input`} className="text-xs">
-          Emails (up to 5)
+          Emails
         </Label>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <Input
             id={`${idPrefix}-email-input`}
             type="email"
@@ -731,20 +713,22 @@ export function AdminsTab() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            className="shrink-0"
             onClick={() => addEmailToDraft(setter, draft)}
             disabled={draft.emails.length >= 5}
           >
             Add
           </Button>
         </div>
-        {draft.emailError && <p className="text-xs text-red-600">{draft.emailError}</p>}
+        {draft.emailError && (
+          <p className="!mt-1 text-xs text-red-600 animate-card-enter">{draft.emailError}</p>
+        )}
         {draft.emails.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
+          <div className="flex flex-wrap gap-2 pt-1">
             {draft.emails.map((email) => (
               <span
                 key={email}
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs text-slate-700"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs text-slate-700 animate-card-enter"
               >
                 {email}
                 <button
@@ -761,9 +745,9 @@ export function AdminsTab() {
         )}
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor={`${idPrefix}-mobile`} className="text-xs">
-          Mobile Number (optional, 10–15 digits)
+          Mobile Number
         </Label>
         <Input
           id={`${idPrefix}-mobile`}
@@ -778,12 +762,14 @@ export function AdminsTab() {
             }))
           }
         />
-        {draft.mobileError && <p className="text-xs text-red-600">{draft.mobileError}</p>}
+        {draft.mobileError && (
+          <p className="!mt-1 text-xs text-red-600 animate-card-enter">{draft.mobileError}</p>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-1">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 py-2">
+          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2.5">
             <span className="text-xs font-medium text-slate-700">Email alerts</span>
             <Switch
               checked={draft.emailNotificationEnabled}
@@ -798,12 +784,12 @@ export function AdminsTab() {
             />
           </div>
           {draft.emailSwitchError && (
-            <p className="text-[11px] text-red-600">{draft.emailSwitchError}</p>
+            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.emailSwitchError}</p>
           )}
         </div>
 
         <div className="space-y-1">
-          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-2.5 py-2">
+          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2.5">
             <span className="text-xs font-medium text-slate-700">SMS alerts</span>
             <Switch
               checked={draft.smsNotificationEnabled}
@@ -818,7 +804,7 @@ export function AdminsTab() {
             />
           </div>
           {draft.smsSwitchError && (
-            <p className="text-[11px] text-red-600">{draft.smsSwitchError}</p>
+            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.smsSwitchError}</p>
           )}
         </div>
       </div>
@@ -884,7 +870,6 @@ export function AdminsTab() {
         total={data?.total ?? 0}
         totalPages={data?.totalPages ?? 1}
         onPageChange={setPage}
-        onRowClick={(a) => setDetailId(a.id)}
         emptyTitle={debouncedSearch ? 'No Admins match your search' : 'No Admin accounts found'}
       />
 
@@ -895,8 +880,8 @@ export function AdminsTab() {
             <DialogTitle>Create Admin</DialogTitle>
           </DialogHeader>
           <form onSubmit={createForm.handleSubmit(handleCreate)} autoComplete="off" className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
                 <Label htmlFor="admin-create-name">Full Name</Label>
                 <Input
                   id="admin-create-name"
@@ -904,10 +889,10 @@ export function AdminsTab() {
                   {...createForm.register('name')}
                 />
                 {createForm.formState.errors.name && (
-                  <p className="text-xs text-red-600">{createForm.formState.errors.name.message}</p>
+                  <p className="!mt-1 text-xs text-red-600">{createForm.formState.errors.name.message}</p>
                 )}
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="admin-create-username">Username</Label>
                 <Input
                   id="admin-create-username"
@@ -915,14 +900,14 @@ export function AdminsTab() {
                   {...createForm.register('username')}
                 />
                 {createForm.formState.errors.username && (
-                  <p className="text-xs text-red-600">
+                  <p className="!mt-1 text-xs text-red-600">
                     {createForm.formState.errors.username.message}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="admin-create-password">Password</Label>
               <div className="relative">
                 <Input
@@ -942,7 +927,7 @@ export function AdminsTab() {
                 </button>
               </div>
               {createForm.formState.errors.password && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {createForm.formState.errors.password.message}
                 </p>
               )}
@@ -956,7 +941,7 @@ export function AdminsTab() {
               {orgsLoading ? (
                 <LoadingSkeleton rows={2} />
               ) : (
-                <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-2.5">
+                <div className="max-h-36 space-y-2 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-3">
                   {orgs.length === 0 ? (
                     <p className="text-xs text-slate-500">No organizations available.</p>
                   ) : (
@@ -1032,76 +1017,56 @@ export function AdminsTab() {
             />
           ) : (
             <form onSubmit={editForm.handleSubmit(handleEditSubmit)} autoComplete="off" className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
                   <Label htmlFor="admin-edit-name">Full Name</Label>
                   <Input id="admin-edit-name" {...editForm.register('name')} />
                   {editForm.formState.errors.name && (
-                    <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+                    <p className="!mt-1 text-xs text-red-600">{editForm.formState.errors.name.message}</p>
                   )}
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label htmlFor="admin-edit-username">Username</Label>
                   <Input id="admin-edit-username" {...editForm.register('username')} />
                   {editForm.formState.errors.username && (
-                    <p className="text-xs text-red-600">
+                    <p className="!mt-1 text-xs text-red-600">
                       {editForm.formState.errors.username.message}
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="admin-edit-password">New Password (optional)</Label>
-                <div className="relative">
-                  <Input
-                    id="admin-edit-password"
-                    type={showEditPassword ? 'text' : 'password'}
-                    disabled={currentUser?.id === editQuery.data.id}
-                    placeholder={
-                      currentUser?.id === editQuery.data.id
-                        ? 'Use Change password from user menu'
-                        : 'Leave blank to keep current password'
-                    }
-                    className="pr-10"
-                    {...editForm.register('newPassword')}
-                  />
-                  <button
-                    type="button"
-                    disabled={currentUser?.id === editQuery.data.id}
-                    onClick={() => setShowEditPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 disabled:opacity-40"
-                    aria-label={showEditPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showEditPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-                {editForm.formState.errors.newPassword && (
-                  <p className="text-xs text-red-600">
-                    {editForm.formState.errors.newPassword.message}
-                  </p>
-                )}
-              </div>
-
               {renderNotificationsSection(editNotif, setEditNotif, 'admin-edit')}
 
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setEditingAdminId('')}>
-                  Cancel
-                </Button>
+              <DialogFooter className="sm:justify-between">
                 <Button
-                  type="submit"
-                  disabled={updateMutation.isPending || resetPasswordMutation.isPending}
+                  type="button"
+                  variant="outline"
+                  disabled={currentUser?.id === editQuery.data.id}
+                  title={
+                    currentUser?.id === editQuery.data.id
+                      ? 'Use Change password from your profile menu'
+                      : 'Reset password'
+                  }
+                  onClick={() => {
+                    const target = editQuery.data;
+                    if (!target) return;
+                    setEditingAdminId('');
+                    openResetPasswordModal(target);
+                  }}
                 >
-                  {updateMutation.isPending || resetPasswordMutation.isPending
-                    ? 'Saving...'
-                    : 'Save Changes'}
+                  <KeyRound className="h-4 w-4" />
+                  Reset Password
                 </Button>
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+                  <Button type="button" variant="outline" onClick={() => setEditingAdminId('')}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={updateMutation.isPending}>
+                    {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
               </DialogFooter>
             </form>
           )}
@@ -1120,8 +1085,8 @@ export function AdminsTab() {
           {orgModalAdminQuery.isLoading || orgsLoading ? (
             <LoadingSkeleton rows={4} />
           ) : (
-            <div className="space-y-3">
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-2.5 py-1.5">
+            <div className="space-y-4">
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
                 Removing an organization removes this admin&apos;s access to its users.
               </p>
               <div className="max-h-60 space-y-2 overflow-y-auto rounded-[8px] border border-[#E2E8F0] p-3">
@@ -1181,7 +1146,7 @@ export function AdminsTab() {
         onOpenChange={(open) => {
           if (!open) {
             setResetPasswordAdmin(null);
-            resetPasswordForm.reset({ newPassword: '' });
+            resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
           }
         }}
       >
@@ -1194,12 +1159,11 @@ export function AdminsTab() {
             autoComplete="off"
             className="space-y-4"
           >
-            <p className="text-xs text-slate-600">
-              Set a new password for{' '}
-              <span className="font-semibold text-slate-900">{resetPasswordAdmin?.name}</span> (@
-              {resetPasswordAdmin?.username}).
+            <p className="text-sm font-medium text-slate-900">
+              {resetPasswordAdmin?.name}{' '}
+              <span className="font-normal text-slate-500">@{resetPasswordAdmin?.username}</span>
             </p>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="admin-reset-password">New Password</Label>
               <div className="relative">
                 <Input
@@ -1223,8 +1187,22 @@ export function AdminsTab() {
                 </button>
               </div>
               {resetPasswordForm.formState.errors.newPassword && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {resetPasswordForm.formState.errors.newPassword.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="admin-reset-confirm-password">Confirm Password</Label>
+              <Input
+                id="admin-reset-confirm-password"
+                type={showResetPassword ? 'text' : 'password'}
+                placeholder="Re-enter new password"
+                {...resetPasswordForm.register('confirmPassword')}
+              />
+              {resetPasswordForm.formState.errors.confirmPassword && (
+                <p className="!mt-1 text-xs text-red-600">
+                  {resetPasswordForm.formState.errors.confirmPassword.message}
                 </p>
               )}
             </div>
@@ -1234,7 +1212,7 @@ export function AdminsTab() {
                 variant="outline"
                 onClick={() => {
                   setResetPasswordAdmin(null);
-                  resetPasswordForm.reset({ newPassword: '' });
+                  resetPasswordForm.reset({ newPassword: '', confirmPassword: '' });
                 }}
               >
                 Cancel
@@ -1244,116 +1222,6 @@ export function AdminsTab() {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Admin Details Modal */}
-      <Dialog open={Boolean(detailId)} onOpenChange={(open) => !open && setDetailId('')}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Admin Details</DialogTitle>
-          </DialogHeader>
-          {detailQuery.isLoading ? (
-            <LoadingSkeleton rows={4} />
-          ) : detailQuery.isError || !detailQuery.data ? (
-            <ErrorState
-              message={getAdminErrorMessage(detailQuery.error, 'Unable to load Admin details.')}
-              onRetry={() => void detailQuery.refetch()}
-            />
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-slate-50 p-3.5">
-                <div>
-                  <p className="text-base font-semibold text-slate-900">{detailQuery.data.name}</p>
-                  <p className="text-xs text-slate-500">@{detailQuery.data.username}</p>
-                </div>
-                <StatusBadge status={detailQuery.data.status} />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Role</p>
-                  <p className="font-medium text-slate-900">{detailQuery.data.role}</p>
-                </div>
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Last Login</p>
-                  <p className="font-medium text-slate-900">
-                    {detailQuery.data.lastLoginAt
-                      ? formatDateTime(detailQuery.data.lastLoginAt)
-                      : 'Never'}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Created At</p>
-                  <p className="font-medium text-slate-900">
-                    {formatDateTime(detailQuery.data.createdAt)}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#E2E8F0] p-3">
-                  <p className="text-xs text-slate-500">Updated At</p>
-                  <p className="font-medium text-slate-900">
-                    {formatDateTime(detailQuery.data.updatedAt)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Notifications
-                </p>
-                <div className="rounded-lg border border-[#E2E8F0] p-3 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Email Alerts</span>
-                    <StatusBadge
-                      status={detailQuery.data.emailNotificationEnabled ? 'Active' : 'Inactive'}
-                    />
-                  </div>
-                  <p className="text-slate-700">
-                    <span className="text-slate-500">Emails:</span>{' '}
-                    {detailQuery.data.emails.length > 0
-                      ? detailQuery.data.emails.join(', ')
-                      : 'None'}
-                  </p>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-500">SMS Alerts</span>
-                    <StatusBadge
-                      status={detailQuery.data.smsNotificationEnabled ? 'Active' : 'Inactive'}
-                    />
-                  </div>
-                  <p className="text-slate-700">
-                    <span className="text-slate-500">Mobile:</span>{' '}
-                    {detailQuery.data.mobile || 'None'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Assigned Organizations ({detailQuery.data.organizations.length})
-                </p>
-                {detailQuery.data.organizations.length === 0 ? (
-                  <p className="text-xs text-slate-500">No organizations assigned.</p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {detailQuery.data.organizations.map((org) => (
-                      <div
-                        key={org.id}
-                        className="flex items-center justify-between rounded-lg border border-[#E2E8F0] px-3 py-2 text-xs"
-                      >
-                        <span className="font-medium text-slate-900">{org.name}</span>
-                        <StatusBadge status={org.isActive ? 'Active' : 'Inactive'} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDetailId('')}>
-              Close
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -1390,6 +1258,31 @@ export function AdminsTab() {
         variant="warning"
         isLoading={statusMutation.isPending}
         onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingAdmin)}
+        onOpenChange={(open) => !open && setDeletingAdmin(null)}
+        title="Delete Admin"
+        description={`Permanently delete "${deletingAdmin?.name}" (@${deletingAdmin?.username})? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        isLoading={deleteMutation.isPending}
+        onConfirm={async () => {
+          if (!deletingAdmin || deleteMutation.isPending) return;
+          try {
+            await deleteMutation.mutateAsync(deletingAdmin.id);
+            const name = deletingAdmin.name;
+            setDeletingAdmin(null);
+            setSuccessInfo({
+              title: 'Admin Deleted',
+              message: `"${name}" has been deleted permanently.`,
+            });
+          } catch (err) {
+            setDeletingAdmin(null);
+            toast.error(getAdminErrorMessage(err, 'Unable to delete Admin.'));
+          }
+        }}
       />
 
       <SuccessDialog

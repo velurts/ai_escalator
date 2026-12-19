@@ -16,10 +16,11 @@ export const userKeys = {
   access: (id: string) => ['users', 'access', id] as const,
 };
 
-export function useUsers(params?: UserListParams | ListQueryParams) {
+export function useUsers(params?: UserListParams | ListQueryParams, enabled = true) {
   return useQuery({
     queryKey: userKeys.list(params),
     queryFn: () => userService.getUsers(params),
+    enabled,
   });
 }
 
@@ -57,6 +58,17 @@ export function useUpdateUser() {
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: userKeys.all });
       qc.invalidateQueries({ queryKey: userKeys.details(variables.id) });
+    },
+  });
+}
+
+export function useDeleteUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => userService.deleteUser(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: userKeys.all });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

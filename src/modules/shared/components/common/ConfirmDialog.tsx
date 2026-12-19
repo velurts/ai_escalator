@@ -54,12 +54,12 @@ export function ConfirmDialog({
               <HelpCircle className="h-5 w-5" />
             )}
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </div>
         </DialogHeader>
-        <DialogFooter className="mt-2">
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
             {cancelLabel}
           </Button>

@@ -21,7 +21,7 @@ export function FilterDropdown({
   const fullOptions: SelectOption[] = [{ label: allLabel, value: 'ALL' }, ...options];
   return (
     <div className={cn('flex flex-col gap-1', className)}>
-      {label && <span className="text-[11px] font-medium text-slate-500">{label}</span>}
+      {label && <span className="text-xs font-semibold text-slate-700">{label}</span>}
       <Select value={value} onChange={(e) => onChange(e.target.value)} options={fullOptions} />
     </div>
   );

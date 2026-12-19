@@ -4,22 +4,6 @@ export type EquipmentType = 'LIFT' | 'ESCALATOR';
 
 export type EquipmentTypeFilter = 'ALL' | EquipmentType;
 
-export type CameraConnectionStatus = 'Online' | 'Offline' | 'Connecting' | 'Unknown';
-
-export type AIProcessingStatus = 'Processing' | 'Not Processing' | 'Error' | 'Unknown';
-
-export type SeverityLevel = 'Critical' | 'Warning' | 'Information';
-
-export type FaultStatus = 'Active' | 'Acknowledged' | 'Resolved' | 'Archived';
-
-export type AlertStatus =
-  | 'New'
-  | 'Acknowledged'
-  | 'Assigned'
-  | 'In Progress'
-  | 'Resolved'
-  | 'Closed';
-
 export type UserRoleName =
   | 'Super Admin'
   | 'Admin'
@@ -47,6 +31,7 @@ export interface APIError {
   message: string;
   status?: number;
   details?: Record<string, string[]>;
+  data?: unknown;
 }
 
 export interface OrganizationPlace {
@@ -62,6 +47,26 @@ export interface OrganizationPlace {
   createdAt: string;
   updatedAt: string;
   activeDevices: number;
+}
+
+export interface PlaceOrganizationSummary {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface PlaceRecord extends OrganizationPlace {
+  orgId: string;
+  org: PlaceOrganizationSummary;
+}
+
+export interface PlaceListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  orgId?: number | string;
+  type?: EquipmentType | 'ALL' | string;
+  status?: 'active' | 'inactive' | 'all' | string;
 }
 
 export interface Organization {
@@ -82,23 +87,6 @@ export interface Organization {
   places?: OrganizationPlace[];
   createdAt: string;
   updatedAt?: string;
-}
-
-export interface Site {
-  id: string;
-  name: string;
-  organizationId: string;
-  organizationName?: string;
-  address: string;
-  city: string;
-  state: string;
-  country: string;
-  contactPerson: string;
-  contactNumber: string;
-  cameraCount: number;
-  equipmentTypes: EquipmentType[];
-  status: EntityStatus;
-  createdAt: string;
 }
 
 export type DeviceStatus = 'IN_STOCK' | 'ASSIGNED' | 'RETURNED' | 'FAULTY' | 'RETIRED';
@@ -132,6 +120,7 @@ export interface Device {
   streamUrl?: string | null;
   lastHealth?: Record<string, unknown> | null;
   currentAssignment: DeviceAssignmentSummary | null;
+  lastAssignment?: DeviceAssignmentSummary | null;
   assignments?: DeviceAssignmentSummary[];
 }
 
@@ -156,8 +145,10 @@ export interface DeviceListParams {
   limit?: number;
   search?: string;
   status?: DeviceStatus | 'all' | string;
+  excludeStatus?: string;
   orgId?: number | string;
   placeId?: number | string;
+  placeType?: EquipmentType | 'ALL' | string;
 }
 
 export interface BulkReturnDevicesResponse {
@@ -165,88 +156,17 @@ export interface BulkReturnDevicesResponse {
   items: Device[];
 }
 
-export interface CameraConnectionHistoryEntry {
-  id: string;
-  cameraId: string;
-  status: CameraConnectionStatus;
-  timestamp: string;
-  reason?: string;
-}
-
-export interface Camera {
-  id: string;
-  name: string;
-  referenceId: string;
-  organizationId?: string;
-  organizationName?: string;
-  siteId?: string;
-  siteName?: string;
-  location: string;
-  description?: string;
-  cameraType: string;
-  equipmentType?: EquipmentType;
-  streamReference: string;
-  streamFormat?: 'hls' | 'webrtc' | 'mjpeg' | 'mp4' | 'rtsp-proxy';
-  connectionStatus: CameraConnectionStatus;
-  aiProcessingStatus: AIProcessingStatus;
-  operationalState?: 'Running' | 'Idle';
-  equipmentUsageMinutes?: number;
-  equipmentIdleMinutes?: number;
-  lastConnectedTime: string;
-  installationDate: string;
-  createdAt: string;
-  isActive: boolean;
-}
-
-export interface CameraStatus {
-  cameraId: string;
-  cameraName: string;
-  siteName: string;
-  equipmentType?: EquipmentType;
-  connectionStatus: CameraConnectionStatus;
-  aiProcessingStatus: AIProcessingStatus;
-  operationalState?: 'Running' | 'Idle';
-  usageTimeMinutes?: number;
-  noUsageTimeMinutes?: number;
-  uptimePercent: number;
-  fps?: number;
-  latencyMs?: number;
-  lastHeartbeat: string;
-}
-
-export interface LiveStreamInfo {
-  cameraId: string;
-  streamUrl: string;
-  playbackFormat: 'hls' | 'webrtc' | 'mp4' | 'mjpeg' | 'unsupported';
-  isPlayableInBrowser: boolean;
-  aiOverlayEnabled: boolean;
-  detectedBoxes?: Array<{
-    id: string;
-    label: string;
-    confidence: number;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    severity?: SeverityLevel;
-  }>;
-  lastUpdated: string;
-}
-
-export interface Role {
-  id: string;
-  name: UserRoleName;
-  description: string;
-  permissions: string[];
-  isSystemRole: boolean;
-}
-
 export interface SuperAdmin {
   id: string;
   name: string;
   username: string;
+  password?: string;
   role: string;
   orgId: string | null;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
   isActive: boolean;
   status: EntityStatus;
   lastLoginAt: string | null;
@@ -264,6 +184,7 @@ export interface AdminAccount {
   id: string;
   name: string;
   username: string;
+  password?: string;
   role: string;
   orgId: string | null;
   emails: string[];
@@ -304,7 +225,10 @@ export interface User {
   organizationId: string;
   organizationName?: string;
   org?: UserOrganization | null;
+  orgs?: AdminOrganizationSummary[];
   accessType?: UserAccessType;
+  accessPlaces?: UserAccessPlace[];
+  accessDevices?: UserAccessDevice[];
   emails?: string[];
   mobile?: string | null;
   emailNotificationEnabled?: boolean;
@@ -333,6 +257,9 @@ export interface CreateUserPayload {
   username: string;
   password: string;
   orgId: number | string;
+  accessType?: UserAccessType;
+  placeIds?: Array<number | string>;
+  deviceIds?: Array<number | string>;
   emails?: string[];
   mobile?: string | null;
   emailNotificationEnabled?: boolean;
@@ -356,9 +283,10 @@ export interface UserAccessPlace {
 
 export interface UserAccessDevice {
   id: string;
-  name: string;
+  name: string | null;
   serialNo: string;
   placeId: string;
+  place?: UserAccessPlace;
 }
 
 export interface UserAccessConfig {
@@ -384,7 +312,7 @@ export interface ResetUserPasswordPayload {
 export interface AuthSession {
   user: User;
   token: string;
-  expiresAt: string;
+  expiresAt?: string;
 }
 
 export interface LoginCredentials {
@@ -392,211 +320,111 @@ export interface LoginCredentials {
   password: string;
 }
 
-export interface Fault {
-  id: string;
-  eventId: string;
-  cameraId: string;
-  cameraName: string;
-  organizationId: string;
-  organizationName: string;
-  siteId: string;
-  siteName: string;
-  eventName: string;
-  eventCategory: string;
-  equipmentType?: EquipmentType;
-  severity: SeverityLevel;
-  description: string;
-  detectionTimestamp: string;
-  durationSeconds: number;
-  evidenceSnapshotUrl?: string;
-  evidenceVideoUrl?: string;
-  status: FaultStatus;
-}
-
-export interface AlertHistoryEntry {
-  id: string;
-  action: string;
-  performedBy: string;
-  timestamp: string;
-  notes?: string;
-  fromStatus?: AlertStatus;
-  toStatus?: AlertStatus;
-}
-
-export interface Alert {
-  id: string;
-  faultId: string;
-  eventId: string;
-  title: string;
-  cameraId: string;
-  cameraName: string;
-  organizationId: string;
-  organizationName: string;
-  siteId: string;
-  siteName: string;
-  severity: SeverityLevel;
-  status: AlertStatus;
-  assignedToUserId?: string;
-  assignedToName?: string;
-  acknowledgedBy?: string;
-  acknowledgedAt?: string;
-  resolvedAt?: string;
-  resolutionNotes?: string;
-  evidenceSnapshotUrl?: string;
-  evidenceVideoUrl?: string;
-  createdAt: string;
-  updatedAt: string;
-  history: AlertHistoryEntry[];
-}
-
-export interface DetectionEvent {
-  id: string;
-  eventId: string;
-  cameraId: string;
-  cameraName: string;
-  organizationId: string;
-  organizationName: string;
-  siteId: string;
-  siteName: string;
-  eventName: string;
-  eventCategory: string;
-  equipmentType?: EquipmentType;
-  severity: SeverityLevel;
-  detectionTime: string;
-  durationSeconds: number;
-  evidenceSnapshotUrl?: string;
-  evidenceVideoUrl?: string;
-  status: string;
-}
-
-export interface DashboardStats {
-  totalOrganizations: number;
-  totalSites: number;
-  totalCameras: number;
-  totalLifts?: number;
-  totalEscalators?: number;
-  onlineCameras: number;
-  offlineCameras: number;
-  connectingCameras: number;
-  activeAIEvents: number;
-  totalDetectedFaults: number;
-  activeAlerts: number;
-  criticalAlerts: number;
-}
-
-export interface TimeSeriesPoint {
-  date: string;
-  label: string;
-  faults: number;
-  warnings: number;
-  critical: number;
-  onlineRate?: number;
-}
-
-export interface DistributionItem {
-  name: string;
-  value: number;
-  online?: number;
-  offline?: number;
-  color?: string;
-}
-
-export interface AdminDashboardData {
-  stats: DashboardStats;
-  connectivityOverview: DistributionItem[];
-  orgCameraDistribution: DistributionItem[];
-  siteCameraDistribution: DistributionItem[];
-  dailyFaultTrend: TimeSeriesPoint[];
-  alertSeverityDistribution: DistributionItem[];
-  recentEvents: DetectionEvent[];
-  recentAlerts: Alert[];
-  cameraStatuses: CameraStatus[];
-}
-
-export interface UserDashboardData {
-  stats: Omit<DashboardStats, 'totalOrganizations' | 'totalSites'> & {
-    assignedSites: number;
-  };
-  availabilityTrend: TimeSeriesPoint[];
-  dailyDetectionTrend: TimeSeriesPoint[];
-  cameraEventSummary: DistributionItem[];
-  siteCameraSummary: DistributionItem[];
-  recentFaults: Fault[];
-  activeAlerts: Alert[];
-  previewCameras: Camera[];
-}
-
-export interface CameraAnalytics {
-  availabilitySummary: {
-    averageUptimePercent: number;
-    totalOnlineHours: number;
-    totalOfflineHours: number;
-    mttrMinutes: number;
-  };
-  onlineOfflineTrends: TimeSeriesPoint[];
-  cameraEventCounts: Array<{
-    cameraId: string;
-    cameraName: string;
-    siteName: string;
-    totalEvents: number;
-    runningTimeMinutes: number;
-    idleTimeMinutes: number;
-    criticalCount: number;
-    warningCount: number;
-  }>;
-  dailyStats: TimeSeriesPoint[];
-  weeklyStats: TimeSeriesPoint[];
-  monthlyStats: TimeSeriesPoint[];
-  severityDistribution: DistributionItem[];
-  siteDetectionComparison: DistributionItem[];
-}
-
-export interface Notification {
-  id: string;
-  title: string;
-  message: string;
-  severity: SeverityLevel;
-  read: boolean;
-  createdAt: string;
-  link?: string;
-}
-
-export interface AIIntegrationServiceStatus {
-  id: string;
-  serviceName: string;
-  provider: string;
-  status: 'Healthy' | 'Degraded' | 'Offline';
-  latencyMs: number;
-  activeStreams: number;
-  lastHeartbeat: string;
-  version: string;
-}
-
-export interface AuditLogEntry {
-  id: string;
-  actorName: string;
-  actorRole: UserRoleName;
-  action: string;
-  resourceType: string;
-  resourceId: string;
-  details: string;
-  ipAddress: string;
-  timestamp: string;
-}
-
 export interface ListQueryParams {
   page?: number;
   pageSize?: number;
   search?: string;
-  sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
   organizationId?: string;
-  siteId?: string;
-  cameraId?: string;
   status?: string;
-  severity?: string;
-  category?: string;
-  equipmentType?: EquipmentTypeFilter;
-  startDate?: string;
-  endDate?: string;
+}
+
+export type AlertType =
+  | 'RUNNING_EMPTY'
+  | 'PERSON_WAITING_IDLE'
+  | 'ESCALATOR_USED_AS_STAIRS'
+  | 'WALKING_DURING_MAINTENANCE'
+  | 'LIFT_EMERGENCY'
+  | 'MAINTENANCE_DETECTED'
+  | 'OTHER';
+
+export type AlertSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+
+export interface Alert {
+  id: string;
+  eventId: string;
+  scenario: number;
+  operatingMode: string | null;
+  type: AlertType;
+  severity: AlertSeverity;
+  title: string | null;
+  description: string | null;
+  occurredAt: string;
+  receivedAt: string;
+  notifiedAt: string | null;
+  acknowledgedAt: string | null;
+  org: { id: string; name: string } | null;
+  place: { id: string; name: string; type: EquipmentType } | null;
+  device: { id: string; serialNo: string; name: string | null } | null;
+  hasImage: boolean;
+  hasVideo: boolean;
+  rawPayload?: Record<string, unknown> | null;
+}
+
+export interface AlertSummary {
+  total: number;
+  bySeverity: Record<AlertSeverity, number>;
+  byType: Record<AlertType, number>;
+  last24h: {
+    total: number;
+    critical: number;
+  };
+  topPlaces: Array<{
+    id: string;
+    name: string | null;
+    type: EquipmentType | null;
+    count: number;
+  }>;
+}
+
+export interface AlertListParams {
+  page?: number;
+  limit?: number;
+  orgId?: string;
+  placeId?: string;
+  deviceId?: string;
+  type?: AlertType | '';
+  severity?: AlertSeverity | '';
+  from?: string;
+  to?: string;
+}
+
+export interface AlertSummaryParams {
+  orgId?: string;
+  from?: string;
+  to?: string;
+}
+
+export type CommandType = 'DEVICE_STATUS' | 'CAMERA_TEMP_URL';
+
+export type CommandStatus =
+  | 'PENDING'
+  | 'RECEIVED'
+  | 'ACCEPTED'
+  | 'PROCESSING'
+  | 'SUCCESS'
+  | 'REJECTED'
+  | 'FAILED'
+  | 'EXPIRED'
+  | 'TIMEOUT';
+
+export interface DeviceCommand {
+  id: string;
+  requestId: string;
+  deviceId: string;
+  command: CommandType;
+  status: CommandStatus;
+  step: string | null;
+  errorCode: string | null;
+  result?: Record<string, unknown> | null;
+  requestedAt: string;
+  respondedAt: string | null;
+  completedAt: string | null;
+  deadlineAt: string | null;
+}
+
+export interface DeviceCommandListParams {
+  page?: number;
+  limit?: number;
+  command?: CommandType | '';
+  status?: CommandStatus | '';
 }

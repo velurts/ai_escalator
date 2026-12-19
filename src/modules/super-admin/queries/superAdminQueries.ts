@@ -50,6 +50,16 @@ export function useUpdateSuperAdmin() {
   });
 }
 
+export function useDeleteSuperAdmin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => superAdminService.deleteSuperAdmin(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: superAdminKeys.all });
+    },
+  });
+}
+
 export function useUpdateSuperAdminStatus() {
   const qc = useQueryClient();
   return useMutation({

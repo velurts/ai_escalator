@@ -1,358 +1,338 @@
 import { useState } from 'react';
-import { CheckCircle2, Eye, UserPlus } from 'lucide-react';
-import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { ImageIcon, RotateCcw, VideoIcon } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/modules/shared/components/ui/dialog';
-import { Label } from '@/modules/shared/components/ui/label';
-import { Select } from '@/modules/shared/components/ui/select';
-import { Textarea } from '@/modules/shared/components/ui/textarea';
-import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
+import { Input } from '@/modules/shared/components/ui/input';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
-import { SearchInput } from '@/modules/shared/components/common/SearchInput';
-import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
-import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
+import {
+  AlertLocationCell,
+  AlertSeverityBadge,
+  AlertTypeLabel,
+} from '@/modules/shared/components/alerts/AlertBadges';
+import { AlertDetailDialog } from '@/modules/shared/components/alerts/AlertDetailDialog';
+import {
+  ALERT_SEVERITIES,
+  ALERT_SEVERITY_LABELS,
+  ALERT_TYPES,
+  ALERT_TYPE_LABELS,
+  localDateEndToIso,
+  localDateStartToIso,
+} from '@/modules/shared/constants/alerts';
+import { useAlerts } from '@/modules/shared/queries/alertQueries';
+import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
+import { getAlertErrorMessage } from '@/modules/shared/services/alertService';
+import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
+import type { Alert, AlertSeverity, AlertType } from '@/modules/shared/types';
 import { ROUTES } from '@/config/routes';
-import { useAlerts, useUpdateAlert } from '@/modules/shared/queries/alertQueries';
-import { useSites } from '@/modules/admin/queries/siteQueries';
-import { useUsers } from '@/modules/shared/queries/userQueries';
-import { useAppSelector } from '@/redux/hooks';
-import type { Alert, AlertStatus } from '@/modules/shared/types';
-import { getReadableErrorMessage } from '@/modules/shared/utils/errorHandler';
-import { formatDateTime } from '@/modules/shared/utils/formatters';
+
+export type AlertsPanelMode = 'super-admin' | 'admin' | 'user';
 
 interface AlertsPageProps {
-  isAdmin?: boolean;
-  defaultStatus?: string;
+  panelMode?: AlertsPanelMode;
   title?: string;
+  fixedOrgId?: string;
 }
 
-export function AlertsPage({
-  isAdmin = true,
-  defaultStatus = 'ALL',
-  title = 'Alert Management',
-}: AlertsPageProps) {
-  const user = useAppSelector((s) => s.auth.user);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState(defaultStatus);
-  const [siteFilter, setSiteFilter] = useState('ALL');
-  const [page, setPage] = useState(1);
+const VALID_LIMITS = new Set([10, 20, 50]);
 
-  const [selectedAlert, setSelectedAlert] = useState<Alert | null>(null);
-  const [actionAlert, setActionAlert] = useState<Alert | null>(null);
-  const [nextStatus, setNextStatus] = useState<AlertStatus>('Acknowledged');
-  const [assigneeId, setAssigneeId] = useState('');
-  const [notes, setNotes] = useState('');
-  const [confirmAlertUpdateOpen, setConfirmAlertUpdateOpen] = useState(false);
-  const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
+export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }: AlertsPageProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedAlertId, setSelectedAlertId] = useState('');
 
-  const { data: sitesData } = useSites({ pageSize: 100 });
-  const { data: usersData } = useUsers({ pageSize: 100 });
-  const updateAlert = useUpdateAlert();
+  const isSuperAdmin = panelMode === 'super-admin';
+  const hasFixedOrg = Boolean(fixedOrgId);
+  const canFilterOrgAndPlace = panelMode === 'super-admin' || panelMode === 'admin';
 
-  const { data, isLoading, isError, error, refetch } = useAlerts({
-    page,
-    pageSize: 10,
-    search,
-    organizationId: isAdmin ? undefined : user?.organizationId,
-    siteId: siteFilter,
-    status: defaultStatus !== 'ALL' ? defaultStatus : statusFilter,
-  });
+  const dashboardRoute =
+    panelMode === 'super-admin'
+      ? ROUTES.SUPER_ADMIN.DASHBOARD
+      : panelMode === 'admin'
+      ? ROUTES.ADMIN.DASHBOARD
+      : ROUTES.USER.DASHBOARD;
 
-  const sites = sitesData?.items ?? [];
-  const users = usersData?.items ?? [];
+  const rawSeverity = searchParams.get('severity') ?? 'ALL';
+  const severity =
+    rawSeverity !== 'ALL' && ALERT_SEVERITIES.includes(rawSeverity as AlertSeverity)
+      ? (rawSeverity as AlertSeverity)
+      : 'ALL';
 
-  const openActionDialog = (alert: Alert, presetStatus: AlertStatus) => {
-    setActionAlert(alert);
-    setNextStatus(presetStatus);
-    setAssigneeId(alert.assignedToUserId ?? users[0]?.id ?? '');
-    setNotes('');
-  };
+  const rawType = searchParams.get('type') ?? 'ALL';
+  const type =
+    rawType !== 'ALL' && ALERT_TYPES.includes(rawType as AlertType)
+      ? (rawType as AlertType)
+      : 'ALL';
 
-  const handleConfirmAction = async () => {
-    if (!actionAlert) return;
-    const assignedUser = users.find((u) => u.id === assigneeId);
-    try {
-      await updateAlert.mutateAsync({
-        id: actionAlert.id,
-        payload: {
-          status: nextStatus,
-          actorName: user?.fullName ?? 'Operator',
-          notes: notes.trim() || undefined,
-          assignedToUserId: nextStatus === 'Assigned' ? assigneeId : undefined,
-          assignedToName: nextStatus === 'Assigned' ? assignedUser?.fullName : undefined,
-        },
-      });
-      setConfirmAlertUpdateOpen(false);
-      setActionAlert(null);
-      setSuccessInfo({
-        title: 'Alert Updated',
-        message: `Alert status has been updated to ${nextStatus}.`,
-      });
-    } catch (err) {
-      toast.error(getReadableErrorMessage(err, 'Unable to update alert status.'));
+  const orgId = hasFixedOrg
+    ? (fixedOrgId ?? 'ALL')
+    : canFilterOrgAndPlace
+    ? (searchParams.get('orgId') ?? 'ALL')
+    : 'ALL';
+  const placeId = canFilterOrgAndPlace ? (searchParams.get('placeId') ?? 'ALL') : 'ALL';
+  const fromDate = searchParams.get('from') ?? '';
+  const toDate = searchParams.get('to') ?? '';
+
+  const rawPage = Number(searchParams.get('page') ?? '1');
+  const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+
+  const rawLimit = Number(searchParams.get('limit') ?? '20');
+  const limit = VALID_LIMITS.has(rawLimit) ? rawLimit : 20;
+
+  const invalidDateRange = Boolean(fromDate && toDate && fromDate > toDate);
+
+  const updateParams = (updates: Record<string, string | null>, resetPage = true) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [k, v] of Object.entries(updates)) {
+      if (!v || v === 'ALL') next.delete(k);
+      else next.set(k, v);
     }
+    if (resetPage) next.set('page', '1');
+    setSearchParams(next, { replace: true });
   };
+
+  const resetFilters = () => {
+    setSearchParams(new URLSearchParams(), { replace: true });
+  };
+
+  const { data: orgs = [] } = useAllOrganizations(
+    { status: 'all' },
+    canFilterOrgAndPlace && !hasFixedOrg
+  );
+  const { data: places = [] } = useAllPlaces(
+    {
+      orgId: canFilterOrgAndPlace && orgId !== 'ALL' ? orgId : undefined,
+      status: 'all',
+    },
+    canFilterOrgAndPlace && (!hasFixedOrg || orgId !== 'ALL')
+  );
+
+  const fromIso = fromDate ? localDateStartToIso(fromDate) : undefined;
+  const toIso = toDate ? localDateEndToIso(toDate) : undefined;
+
+  const { data, isLoading, isError, error, refetch } = useAlerts(
+    {
+      page,
+      limit,
+      ...(canFilterOrgAndPlace && orgId !== 'ALL' ? { orgId } : {}),
+      ...(canFilterOrgAndPlace && placeId !== 'ALL' ? { placeId } : {}),
+      ...(severity !== 'ALL' ? { severity } : {}),
+      ...(type !== 'ALL' ? { type } : {}),
+      ...(fromIso ? { from: fromIso } : {}),
+      ...(toIso ? { to: toIso } : {}),
+    },
+    !invalidDateRange
+  );
 
   const columns: ColumnDef<Alert>[] = [
     {
-      key: 'title',
-      header: 'Alert',
+      key: 'occurredAt',
+      header: 'Occurred',
       render: (a) => (
-        <div>
-          <p className="font-semibold text-slate-900">{a.title}</p>
-          <p className="text-xs text-slate-500">
-            {a.eventId} • {a.siteName}
-          </p>
-        </div>
+        <span className="text-[15px] text-slate-700 whitespace-nowrap" title={a.occurredAt}>
+          {format(new Date(a.occurredAt), 'dd MMM yyyy, HH:mm')}
+        </span>
       ),
     },
     {
-      key: 'status',
-      header: 'Status',
-      render: (a) => <StatusBadge status={a.status} />,
+      key: 'severity',
+      header: 'Severity',
+      render: (a) => <AlertSeverityBadge severity={a.severity} />,
     },
     {
-      key: 'assignedToName',
-      header: 'Assigned To',
-      render: (a) => <span className="text-xs text-slate-700">{a.assignedToName ?? 'Unassigned'}</span>,
+      key: 'type',
+      header: 'Type',
+      render: (a) => <AlertTypeLabel type={a.type} />,
     },
     {
-      key: 'createdAt',
-      header: 'Created',
-      render: (a) => <span className="text-xs text-slate-500">{formatDateTime(a.createdAt)}</span>,
+      key: 'title',
+      header: 'Title',
+      render: (a) => {
+        const text = a.title || ALERT_TYPE_LABELS[a.type] || '—';
+        return (
+          <span
+            className="block max-w-[200px] truncate text-[15px] font-medium text-slate-900"
+            title={text}
+          >
+            {text}
+          </span>
+        );
+      },
     },
     {
-      key: 'actions',
-      header: 'Actions',
+      key: 'place',
+      header: 'Location',
+      render: (a) => <AlertLocationCell name={a.place?.name} type={a.place?.type} />,
+    },
+    {
+      key: 'device',
+      header: 'Device',
       render: (a) => (
-        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="icon" title="Details & History" onClick={() => setSelectedAlert(a)}>
-            <Eye className="h-4 w-4" />
-          </Button>
-          {a.status === 'New' && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => openActionDialog(a, 'Acknowledged')}
-            >
-              Acknowledge
-            </Button>
+        <div className="min-w-0">
+          <p className="font-mono text-[14px] font-medium text-slate-800">{a.device?.serialNo || '—'}</p>
+          {a.device?.name && (
+            <p className="truncate max-w-[160px] text-[13px] font-medium text-slate-600" title={a.device.name}>
+              {a.device.name}
+            </p>
           )}
-          {a.status !== 'Resolved' && a.status !== 'Closed' && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                title="Assign"
-                onClick={() => openActionDialog(a, 'Assigned')}
+        </div>
+      ),
+    },
+    ...(canFilterOrgAndPlace
+      ? [
+          {
+            key: 'org',
+            header: 'Organization',
+            render: (a: Alert) => (
+              <span
+                className="block max-w-[150px] truncate text-[15px] text-slate-700"
+                title={a.org?.name ?? undefined}
               >
-                <UserPlus className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                title="Resolve"
-                className="text-emerald-700 hover:bg-emerald-50"
-                onClick={() => openActionDialog(a, 'Resolved')}
-              >
-                <CheckCircle2 className="h-4 w-4" />
-              </Button>
-            </>
-          )}
+                {a.org?.name || '—'}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    {
+      key: 'media',
+      header: 'Media',
+      render: (a) => (
+        <div className="flex items-center gap-1.5">
+          <span
+            title={a.hasImage ? 'Image available' : 'No image'}
+            className={a.hasImage ? 'text-[#123B32]' : 'text-slate-300'}
+          >
+            <ImageIcon className="h-4 w-4" />
+          </span>
+          <span
+            title={a.hasVideo ? 'Video available' : 'No video'}
+            className={a.hasVideo ? 'text-[#123B32]' : 'text-slate-300'}
+          >
+            <VideoIcon className="h-4 w-4" />
+          </span>
         </div>
       ),
     },
   ];
 
+  const hasActiveFilters =
+    severity !== 'ALL' ||
+    type !== 'ALL' ||
+    (!hasFixedOrg && orgId !== 'ALL') ||
+    placeId !== 'ALL' ||
+    Boolean(fromDate) ||
+    Boolean(toDate);
+
   return (
     <div className="space-y-5">
       <PageHeader
         title={title}
-        description="Triage, acknowledge, assign, and resolve AI-generated camera alerts."
-        breadcrumbs={[
-          { label: 'Dashboard', to: isAdmin ? ROUTES.ADMIN.DASHBOARD : ROUTES.USER.DASHBOARD },
-          { label: title },
-        ]}
+        breadcrumbs={[{ label: 'Dashboard', to: dashboardRoute }, { label: 'Alerts' }]}
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <SearchInput
-          value={search}
-          onChange={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          placeholder="Search alerts by title, event ID, or site..."
-          className="w-full sm:max-w-sm"
-        />
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
           <FilterDropdown
-            value={siteFilter}
-            onChange={(v) => {
-              setSiteFilter(v);
-              setPage(1);
-            }}
-            allLabel="All Sites"
-            options={sites.map((s) => ({ label: s.name, value: s.id }))}
-            className="w-44"
+            value={severity}
+            onChange={(v) => updateParams({ severity: v })}
+            allLabel="All Severities"
+            options={ALERT_SEVERITIES.map((s) => ({ label: ALERT_SEVERITY_LABELS[s], value: s }))}
           />
-          {defaultStatus === 'ALL' && (
-            <FilterDropdown
-              value={statusFilter}
-              onChange={(v) => {
-                setStatusFilter(v);
-                setPage(1);
-              }}
-              allLabel="All Statuses"
-              options={[
-                { label: 'New', value: 'New' },
-                { label: 'Acknowledged', value: 'Acknowledged' },
-                { label: 'Assigned', value: 'Assigned' },
-                { label: 'In Progress', value: 'In Progress' },
-                { label: 'Resolved', value: 'Resolved' },
-                { label: 'Closed', value: 'Closed' },
-              ]}
-              className="w-40"
-            />
+          <FilterDropdown
+            value={type}
+            onChange={(v) => updateParams({ type: v })}
+            allLabel="All Types"
+            options={ALERT_TYPES.map((t) => ({ label: ALERT_TYPE_LABELS[t], value: t }))}
+          />
+          {canFilterOrgAndPlace && (
+            <>
+              {!hasFixedOrg && (
+                <FilterDropdown
+                  value={orgId}
+                  onChange={(v) => updateParams({ orgId: v, placeId: 'ALL' })}
+                  allLabel="All Organizations"
+                  options={orgs.map((o) => ({ label: o.name, value: o.id }))}
+                />
+              )}
+              <FilterDropdown
+                value={placeId}
+                onChange={(v) => updateParams({ placeId: v })}
+                allLabel="All Locations"
+                options={places.map((p) => ({ label: p.name, value: p.id }))}
+              />
+            </>
           )}
+          <Input
+            type="date"
+            aria-label="From date"
+            value={fromDate}
+            onChange={(e) => updateParams({ from: e.target.value || null })}
+          />
+          <Input
+            type="date"
+            aria-label="To date"
+            value={toDate}
+            onChange={(e) => updateParams({ to: e.target.value || null })}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-500">Rows per page:</span>
+            <FilterDropdown
+              value={String(limit)}
+              onChange={(v) => updateParams({ limit: v === 'ALL' ? '20' : v })}
+              allLabel="20"
+              options={[
+                { label: '10', value: '10' },
+                { label: '20', value: '20' },
+                { label: '50', value: '50' },
+              ]}
+              className="w-24"
+            />
+          </div>
+          {hasActiveFilters && (
+            <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Filters
+            </Button>
+          )}
+        </div>
+
+        <div className="collapse-panel" data-open={invalidDateRange}>
+          <div className="collapse-panel-inner">
+            {invalidDateRange && (
+              <p className="text-xs text-red-600">
+                From date must be earlier than or equal to To date.
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
       <DataTable
-        data={data?.items ?? []}
+        data={invalidDateRange ? [] : (data?.items ?? [])}
         columns={columns}
         keyExtractor={(a) => a.id}
-        isLoading={isLoading}
-        isError={isError}
-        errorMessage={getReadableErrorMessage(error, 'Unable to load alerts.')}
+        isLoading={isLoading && !invalidDateRange}
+        isError={isError && !invalidDateRange}
+        errorMessage={getAlertErrorMessage(error, 'Unable to load alerts.')}
         onRetry={() => void refetch()}
         page={data?.page ?? page}
-        pageSize={data?.pageSize ?? 10}
-        total={data?.total ?? 0}
-        totalPages={data?.totalPages ?? 1}
-        onPageChange={setPage}
-        onRowClick={(a) => setSelectedAlert(a)}
+        pageSize={data?.pageSize ?? limit}
+        total={invalidDateRange ? 0 : (data?.total ?? 0)}
+        totalPages={invalidDateRange ? 1 : Math.max(1, data?.totalPages ?? 1)}
+        onPageChange={(nextPage) => updateParams({ page: String(nextPage) }, false)}
+        emptyTitle="No alerts found"
+        onRowClick={(a) => setSelectedAlertId(a.id)}
       />
 
-      {/* Alert Details & Timeline Dialog */}
-      <Dialog open={Boolean(selectedAlert)} onOpenChange={(open) => !open && setSelectedAlert(null)}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{selectedAlert?.title}</DialogTitle>
-          </DialogHeader>
-          {selectedAlert && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={selectedAlert.status} />
-                <span className="font-mono text-xs text-slate-500">{selectedAlert.eventId}</span>
-              </div>
-
-              {selectedAlert.resolutionNotes && (
-                <div className="rounded-[8px] border border-emerald-200 bg-emerald-50/50 p-3 text-xs text-emerald-900">
-                  <p className="font-semibold">Resolution Notes</p>
-                  <p className="mt-0.5">{selectedAlert.resolutionNotes}</p>
-                </div>
-              )}
-
-              <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Alert Timeline
-                </h4>
-                <div className="space-y-2.5 border-l-2 border-[#E2E8F0] pl-4">
-                  {selectedAlert.history.map((h) => (
-                    <div key={h.id} className="text-xs">
-                      <p className="font-semibold text-slate-900">{h.action}</p>
-                      <p className="text-slate-500">
-                        {h.performedBy} • {formatDateTime(h.timestamp)}
-                      </p>
-                      {h.notes && <p className="mt-0.5 text-slate-700">{h.notes}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Alert Action Dialog */}
-      <Dialog open={Boolean(actionAlert)} onOpenChange={(open) => !open && setActionAlert(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Update Alert Status</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>New Status</Label>
-              <Select
-                value={nextStatus}
-                onChange={(e) => setNextStatus(e.target.value as AlertStatus)}
-                options={[
-                  { label: 'Acknowledged', value: 'Acknowledged' },
-                  { label: 'Assigned', value: 'Assigned' },
-                  { label: 'In Progress', value: 'In Progress' },
-                  { label: 'Resolved', value: 'Resolved' },
-                  { label: 'Closed', value: 'Closed' },
-                ]}
-              />
-            </div>
-
-            {nextStatus === 'Assigned' && (
-              <div className="space-y-1.5">
-                <Label>Assign To</Label>
-                <Select
-                  value={assigneeId}
-                  onChange={(e) => setAssigneeId(e.target.value)}
-                  options={users.map((u) => ({ label: `${u.fullName} (${u.role})`, value: u.id }))}
-                />
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label>Notes / Resolution Summary</Label>
-              <Textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Add operational or resolution notes..."
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setActionAlert(null)}>
-              Cancel
-            </Button>
-            <Button onClick={() => setConfirmAlertUpdateOpen(true)} disabled={updateAlert.isPending}>
-              {updateAlert.isPending ? 'Updating...' : 'Confirm Update'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <ConfirmDialog
-        open={confirmAlertUpdateOpen}
-        onOpenChange={setConfirmAlertUpdateOpen}
-        title="Confirm Alert Update"
-        description={`Are you sure you want to update "${actionAlert?.title ?? actionAlert?.eventId}" to "${nextStatus}"?`}
-        confirmLabel="Update Status"
-        variant="warning"
-        isLoading={updateAlert.isPending}
-        onConfirm={handleConfirmAction}
-      />
-
-      <SuccessDialog
-        open={Boolean(successInfo)}
-        onOpenChange={(open) => !open && setSuccessInfo(null)}
-        title={successInfo?.title}
-        message={successInfo?.message ?? ''}
+      <AlertDetailDialog
+        alertId={selectedAlertId}
+        isSuperAdmin={isSuperAdmin}
+        onClose={() => setSelectedAlertId('')}
       />
     </div>
   );

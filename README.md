@@ -1,32 +1,43 @@
-# React + TypeScript + Vite
+# Escalator & Lift Monitoring Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite web application for the Escalator and Lift Monitoring System.
 
-Currently, two official plugins are available:
+## Environment Variables
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Copy `.env.example` to `.env` (or update your existing `.env`):
 
-## React Compiler
+| Variable | Description | Default / Example |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | Backend API base URL. Leave as `/` in development if using Vite's `/api` proxy, or set to the backend origin (e.g. `http://localhost:5000`). | `/` |
+| `VITE_APP_NAME` | Application display name shown in the UI. | `VisionGuard AI` |
+| `VITE_POLLING_INTERVAL_MS` | Status polling interval in milliseconds. | `15000` |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Backend Integration Status
 
-## Expanding the Oxlint configuration
+Authentication uses `httpOnly` cookies (`withCredentials: true`) and probes `GET /api/auth/me` on startup plus `GET /api/health` for server availability. No mock data is bundled.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+### Active Backend Modules
+- **Authentication**: `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/auth/password`
+- **Health**: `/api/health`
+- **Super Admins & Admins**: `/api/super-admins/*`, `/api/admins/*`
+- **Organizations & Locations**: `/api/organizations/*`, `/api/places/*`
+- **Devices**: `/api/devices/*`
+- **Users & Access**: `/api/users/*`
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+### Modules Showing "Coming soon" (Awaiting Backend)
+- **Live Monitoring & Video Streams** (`LiveMonitoringPage`, `User` `CameraView`) — waiting for live stream & relay backend APIs
+- **Camera Status & Events** (`CameraStatusPage`, `CameraEventsPage`) — waiting for live telemetry & AI detection events backend APIs
+- **Fault Monitoring** (`FaultsPage`) — waiting for faults backend module
+- **Alerts** (`AlertsPage`) — waiting for alerts & incident escalation backend module
+- **Reports** (`ReportsPage`) — waiting for reports & exports backend module
+- **Analytics & Customer Dashboard** (`UserDashboardPage`, dashboard telemetry cards) — waiting for monitoring & analytics backend module
+- **Monitoring & Alert Preferences** (`AdminSettingsPage`, notification preferences in `UserSettingsPage`) — waiting for alert preferences backend module
+
+## Scripts
+
+```bash
+npm run dev          # Start Vite dev server
+npm run lint         # Run Oxlint checks
+npx tsc --noEmit     # TypeScript type check
+npm run build        # Production TypeScript + Vite build
 ```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.

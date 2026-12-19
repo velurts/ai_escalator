@@ -10,11 +10,6 @@ const UserDashboardPage = lazy(() =>
     default: m.UserDashboardPage,
   }))
 );
-const UserSettingsPage = lazy(() =>
-  import('@/modules/user/pages/profile/UserSettingsPage').then((m) => ({
-    default: m.UserSettingsPage,
-  }))
-);
 const LiveMonitoringPage = lazy(() =>
   import('@/modules/shared/pages/monitoring/LiveMonitoringPage').then((m) => ({
     default: m.LiveMonitoringPage,
@@ -22,6 +17,11 @@ const LiveMonitoringPage = lazy(() =>
 );
 const CamerasPage = lazy(() =>
   import('@/modules/shared/pages/cameras/CamerasPage').then((m) => ({ default: m.CamerasPage }))
+);
+const DeviceHealthMonitorPage = lazy(() =>
+  import('@/modules/super-admin/pages/devices/DeviceHealthMonitorPage').then((m) => ({
+    default: m.DeviceHealthMonitorPage,
+  }))
 );
 const CameraDetailsPage = lazy(() =>
   import('@/modules/shared/pages/cameras/CameraDetailsPage').then((m) => ({
@@ -77,6 +77,10 @@ export const userRoutes = (
         }
       />
       <Route
+        path={ROUTES.USER.DEVICE_STATUS}
+        element={<DeviceHealthMonitorPage key="usr-dev-status" panelMode="user" />}
+      />
+      <Route
         path={ROUTES.USER.CAMERAS}
         element={<CamerasPage key="usr-cameras" panelMode="user" />}
       />
@@ -85,12 +89,14 @@ export const userRoutes = (
         path={ROUTES.USER.FAULTS}
         element={<FaultsPage isAdmin={false} title="Fault Monitoring" />}
       />
-      <Route path={ROUTES.USER.ALERTS} element={<AlertsPage isAdmin={false} title="Alerts" />} />
+      <Route
+        path={ROUTES.USER.ALERTS}
+        element={<AlertsPage key="usr-alerts" panelMode="user" />}
+      />
       <Route
         path={ROUTES.USER.REPORTS}
         element={<ReportsPage isAdmin={false} defaultTab="camera-status" title="Reports" />}
       />
-      <Route path={ROUTES.USER.PROFILE} element={<UserSettingsPage />} />
     </Route>
   </Route>
 );

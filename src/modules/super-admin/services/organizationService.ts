@@ -96,6 +96,7 @@ export interface CreateOrganizationPayload {
 export interface UpdateOrganizationPayload {
   name?: string;
   places?: UpdateOrganizationPlacePayload[];
+  removePlaceIds?: Array<number | string>;
 }
 
 function normalizeId(id: number | string): number | string {
@@ -221,6 +222,25 @@ export const organizationService = {
     };
   },
 
+  async listAll(params?: Omit<ListQueryParams, 'page' | 'pageSize'>): Promise<Organization[]> {
+    const items: Organization[] = [];
+    let page = 1;
+    let totalPages = 1;
+
+    do {
+      const response = await organizationService.list({
+        ...params,
+        page,
+        pageSize: 100,
+      });
+      items.push(...response.items);
+      totalPages = response.totalPages;
+      page += 1;
+    } while (page <= totalPages);
+
+    return items;
+  },
+
   async getById(id: string): Promise<Organization> {
     const res = await apiClient.get<APIResponse<BackendOrganization>>(
       API_CONFIG.endpoints.ORGANIZATIONS.details(id)
@@ -274,6 +294,9 @@ export const organizationService = {
         ...(p.isActive !== undefined ? { isActive: p.isActive } : {}),
       }));
     }
+    if (payload.removePlaceIds !== undefined && payload.removePlaceIds.length > 0) {
+      body.removePlaceIds = payload.removePlaceIds.map(normalizeId);
+    }
 
     const res = await apiClient.patch<APIResponse<BackendOrganization>>(
       API_CONFIG.endpoints.ORGANIZATIONS.update(id),
@@ -290,7 +313,10 @@ export const organizationService = {
     return mapBackendOrganization(res.data.data);
   },
 
-  async delete(id: string): Promise<void> {
-    await apiClient.delete(API_CONFIG.endpoints.ORGANIZATIONS.delete(id));
+  async remove(id: string): Promise<{ id: string }> {
+    const res = await apiClient.delete<APIResponse<{ id: number | string }>>(
+      API_CONFIG.endpoints.ORGANIZATIONS.remove(id)
+    );
+    return { id: String(res.data.data?.id ?? id) };
   },
 };

@@ -31,15 +31,15 @@ export function StatCard({
     <Card
       onClick={onClick}
       className={cn(
-        'p-5 transition-all',
-        onClick && 'cursor-pointer hover:border-[#123B32]/40 hover:shadow-md'
+        'p-5 transition-all duration-200',
+        onClick && 'cursor-pointer hover:-translate-y-0.5 hover:border-[#123B32]/40 hover:shadow-md'
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1.5">
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{title}</p>
-          <p className="text-2xl font-bold tracking-tight text-slate-900">{value}</p>
-          {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+          <p className="text-[13px] font-bold uppercase tracking-wide text-slate-700">{title}</p>
+          <p className="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">{value}</p>
+          {subtitle && <p className="text-xs font-medium text-slate-600">{subtitle}</p>}
         </div>
         <div
           className={cn(

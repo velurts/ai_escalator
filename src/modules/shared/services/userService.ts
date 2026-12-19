@@ -29,9 +29,18 @@ interface BackendUser {
   id: number | string;
   name: string;
   username: string;
+  password?: string;
   role?: string;
   orgId?: number | string | null;
   accessType?: UserAccessType | string;
+  accessPlaces?: Array<{ id: number | string; name: string; type: 'LIFT' | 'ESCALATOR' | string }>;
+  accessDevices?: Array<{
+    id: number | string;
+    name: string | null;
+    serialNo: string;
+    placeId: number | string;
+    place?: { id: number | string; name: string; type: 'LIFT' | 'ESCALATOR' | string };
+  }>;
   emails?: string[];
   mobile?: string | null;
   emailNotificationEnabled?: boolean;
@@ -122,12 +131,33 @@ function mapBackendUser(raw: BackendUser): User {
     name: raw.name,
     fullName: raw.name,
     username: raw.username,
+    password: raw.password,
     phone: '',
     orgId: resolvedOrgId,
     organizationId: resolvedOrgId ?? '',
     organizationName: org?.name ?? '',
     org,
     accessType: raw.accessType === 'ALL' ? 'ALL' : 'SELECTED',
+    accessPlaces: (raw.accessPlaces ?? []).map((p) => ({
+      id: String(p.id),
+      name: p.name,
+      type: p.type === 'ESCALATOR' ? 'ESCALATOR' : 'LIFT',
+    })),
+    accessDevices: (raw.accessDevices ?? []).map((d) => ({
+      id: String(d.id),
+      name: d.name,
+      serialNo: d.serialNo,
+      placeId: String(d.placeId),
+      ...(d.place
+        ? {
+            place: {
+              id: String(d.place.id),
+              name: d.place.name,
+              type: d.place.type === 'ESCALATOR' ? 'ESCALATOR' : 'LIFT',
+            },
+          }
+        : {}),
+    })),
     emails: Array.isArray(raw.emails) ? raw.emails : [],
     mobile: raw.mobile ?? null,
     emailNotificationEnabled: Boolean(raw.emailNotificationEnabled),
@@ -228,6 +258,13 @@ export const userService = {
       password: payload.password, // Do not trim password
       orgId: normalizeId(payload.orgId),
     };
+    if (payload.accessType !== undefined) {
+      body.accessType = payload.accessType;
+      if (payload.accessType === 'SELECTED') {
+        body.placeIds = normalizeIdArray(payload.placeIds);
+        body.deviceIds = normalizeIdArray(payload.deviceIds);
+      }
+    }
     if (payload.emails !== undefined) body.emails = normalizeEmails(payload.emails);
     if (payload.mobile !== undefined) body.mobile = normalizeMobile(payload.mobile);
     if (payload.emailNotificationEnabled !== undefined) {
@@ -281,6 +318,13 @@ export const userService = {
       { newPassword: payload.newPassword }
     );
     return res.data.data ?? { message: 'Password reset successfully.' };
+  },
+
+  async deleteUser(id: string): Promise<{ id: string }> {
+    const res = await apiClient.delete<APIResponse<{ id: number | string }>>(
+      API_CONFIG.endpoints.USERS.remove(id)
+    );
+    return { id: String(res.data.data?.id ?? id) };
   },
 
   async getUserAccess(id: string): Promise<UserAccessConfig> {

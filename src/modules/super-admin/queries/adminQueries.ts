@@ -50,6 +50,17 @@ export function useUpdateAdmin() {
   });
 }
 
+export function useDeleteAdmin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => adminService.deleteAdmin(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: adminKeys.all });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
 export function useUpdateAdminOrganizations() {
   const qc = useQueryClient();
   return useMutation({

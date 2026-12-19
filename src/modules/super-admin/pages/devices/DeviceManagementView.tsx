@@ -31,63 +31,38 @@ import { Textarea } from '@/modules/shared/components/ui/textarea';
 import { ConfirmDialog } from '@/modules/shared/components/common/ConfirmDialog';
 import { DataTable, type ColumnDef } from '@/modules/shared/components/common/DataTable';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
-import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { ROUTES } from '@/config/routes';
 import { useDebounce } from '@/modules/shared/hooks/useDebounce';
 import {
-  useAssignDevice,
   useCreateDevice,
-  useDevice,
   useDevices,
   useReassignDevice,
   useReturnDevice,
   useReturnDevicesBulk,
-  useUpdateDevice,
-  useUpdateDeviceStatus,
 } from '@/modules/shared/queries/deviceQueries';
+import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
 import { getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
 import {
+  useAllOrganizations,
   useOrganization,
-  useOrganizations,
 } from '@/modules/super-admin/queries/organizationQueries';
-import type {
-  Device,
-  DeviceStatus,
-  UpdateDevicePayload,
-} from '@/modules/shared/types';
+import type { Device } from '@/modules/shared/types';
 import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
 import { formatRelativeTime } from '@/modules/shared/utils/formatters';
-
-const SERIAL_REGEX = /^[A-Za-z0-9._-]+$/;
-const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'rtsp:', 'rtsps:', 'rtmp:', 'rtmps:']);
-
-function isValidStreamUrl(value: string): boolean {
-  if (!value.trim()) return true;
-  try {
-    const parsed = new URL(value.trim());
-    return ALLOWED_PROTOCOLS.has(parsed.protocol);
-  } catch {
-    return false;
-  }
-}
-
-const serialSchema = z
-  .string()
-  .trim()
-  .min(3, 'Serial number must be between 3 and 64 characters')
-  .max(64, 'Serial number must be between 3 and 64 characters')
-  .refine((v) => !/[\s/+#]/.test(v), {
-    message: 'Serial number cannot contain whitespace or the characters /, +, or #',
-  })
-  .refine((v) => SERIAL_REGEX.test(v), {
-    message: 'Serial number may contain only letters, numbers, ., _, and -',
-  });
+import { DeviceActionModals } from './DeviceActionModals';
+import {
+  ALLOWED_NEXT_DEVICE_STATUSES,
+  DEVICE_STATUS_BADGE_CLASSES,
+  DEVICE_STATUS_LABELS,
+  deviceSerialSchema,
+  isValidStreamUrl,
+} from './deviceConstants';
 
 const createDeviceSchema = z.object({
-  serialNo: serialSchema,
+  serialNo: deviceSerialSchema,
   name: z.string().trim().max(100, 'Device name must be at most 100 characters'),
   streamUrl: z
     .string()
@@ -101,56 +76,24 @@ const createDeviceSchema = z.object({
   placeId: z.string(),
 });
 
-const editDeviceSchema = z.object({
-  serialNo: serialSchema,
-  name: z.string().trim().max(100, 'Device name must be at most 100 characters'),
-  streamUrl: z
-    .string()
-    .trim()
-    .max(500, 'streamUrl must be at most 500 characters')
-    .refine(isValidStreamUrl, {
-      message: 'streamUrl must be a valid http, https, rtsp, rtsps, rtmp, or rtmps URL',
-    }),
-  hasMic: z.boolean(),
-});
-
 type CreateDeviceValues = z.infer<typeof createDeviceSchema>;
-type EditDeviceValues = z.infer<typeof editDeviceSchema>;
-
-const ALLOWED_NEXT_STATUSES: Record<DeviceStatus, DeviceStatus[]> = {
-  RETURNED: ['IN_STOCK', 'FAULTY', 'RETIRED'],
-  IN_STOCK: ['FAULTY', 'RETIRED'],
-  FAULTY: ['IN_STOCK', 'RETIRED'],
-  ASSIGNED: [],
-  RETIRED: [],
-};
-
-const STATUS_LABELS: Record<DeviceStatus, string> = {
-  IN_STOCK: 'In Stock',
-  ASSIGNED: 'Assigned',
-  RETURNED: 'Returned',
-  FAULTY: 'Faulty',
-  RETIRED: 'Retired',
-};
-
-const STATUS_BADGE_CLASSES: Record<DeviceStatus, string> = {
-  IN_STOCK: 'bg-sky-50 text-sky-700 border border-sky-200',
-  ASSIGNED: 'bg-emerald-50 text-[#123B32] border border-emerald-200',
-  RETURNED: 'bg-amber-50 text-amber-700 border border-amber-200',
-  FAULTY: 'bg-red-50 text-red-700 border border-red-200',
-  RETIRED: 'bg-slate-100 text-slate-500 border border-slate-200',
-};
 
 export function DeviceManagementView({
   isSuperAdmin,
+  isUserMode = false,
   defaultOpenAdd = false,
   embedded = false,
+  fixedOrgId,
 }: {
   isSuperAdmin: boolean;
+  isUserMode?: boolean;
   defaultOpenAdd?: boolean;
   embedded?: boolean;
+  fixedOrgId?: string;
 }) {
   const navigate = useNavigate();
+  const hasFixedOrg = Boolean(fixedOrgId);
+  const hideOrg = hasFixedOrg || isUserMode;
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
@@ -171,38 +114,45 @@ export function DeviceManagementView({
   const [returningDevice, setReturningDevice] = useState<Device | null>(null);
   const [returnReason, setReturnReason] = useState('');
   const [statusDevice, setStatusDevice] = useState<Device | null>(null);
-  const [nextStatus, setNextStatus] = useState<DeviceStatus>('IN_STOCK');
 
   const [targetOrgId, setTargetOrgId] = useState('');
   const [targetPlaceId, setTargetPlaceId] = useState('');
 
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
-  const { data: orgsData } = useOrganizations({ page: 1, pageSize: 100, status: 'all' });
-  const orgs = orgsData?.items ?? [];
+  const { data: orgs = [] } = useAllOrganizations({ status: 'all' }, !hideOrg);
   const activeOrgs = orgs.filter((o) => o.status === 'Active');
 
-  const filterOrgQuery = useOrganization(orgFilter !== 'ALL' ? orgFilter : '');
-  const filterPlaces = (filterOrgQuery.data?.places ?? []).filter((p) => p.isActive);
+  const effectiveOrgId = isUserMode
+    ? undefined
+    : hasFixedOrg
+    ? fixedOrgId
+    : orgFilter === 'ALL'
+    ? undefined
+    : orgFilter;
+  const filterOrgQuery = useOrganization(!isUserMode && effectiveOrgId ? effectiveOrgId : '');
+  const { data: userPlaces = [] } = useAllPlaces({ status: 'active' }, isUserMode);
+  const filterPlaces = isUserMode
+    ? userPlaces
+    : (filterOrgQuery.data?.places ?? []).filter((p) => p.isActive);
 
-  const { data, isLoading, isError, error, refetch } = useDevices({
-    page,
-    limit: 10,
-    search: debouncedSearch,
-    status: isSuperAdmin ? statusFilter : 'ASSIGNED',
-    orgId: orgFilter === 'ALL' ? undefined : orgFilter,
-    placeId: placeFilter === 'ALL' ? undefined : placeFilter,
-  });
-
-  const editingDeviceQuery = useDevice(editingDeviceId, isSuperAdmin && Boolean(editingDeviceId));
+  const { data, isLoading, isError, error, refetch } = useDevices(
+    {
+      page,
+      limit: 10,
+      search: debouncedSearch,
+      status: isSuperAdmin ? statusFilter : 'ASSIGNED',
+      excludeStatus: isSuperAdmin ? 'RETURNED' : undefined,
+      orgId: effectiveOrgId,
+      placeId: placeFilter === 'ALL' ? undefined : placeFilter,
+    },
+    isUserMode || !hasFixedOrg || Boolean(effectiveOrgId)
+  );
 
   const createDevice = useCreateDevice();
-  const updateDevice = useUpdateDevice();
-  const assignDevice = useAssignDevice();
   const reassignDevice = useReassignDevice();
   const returnDevice = useReturnDevice();
   const returnDevicesBulk = useReturnDevicesBulk();
-  const updateDeviceStatus = useUpdateDeviceStatus();
 
   const createForm = useForm<CreateDeviceValues>({
     resolver: zodResolver(createDeviceSchema),
@@ -216,16 +166,6 @@ export function DeviceManagementView({
     },
   });
 
-  const editForm = useForm<EditDeviceValues>({
-    resolver: zodResolver(editDeviceSchema),
-    defaultValues: {
-      serialNo: '',
-      name: '',
-      streamUrl: '',
-      hasMic: false,
-    },
-  });
-
   const watchedCreateOrgId = useWatch({ control: createForm.control, name: 'orgId' });
   const createOrgQuery = useOrganization(createOpen && watchedCreateOrgId ? watchedCreateOrgId : '');
   const createActivePlaces = useMemo(
@@ -233,9 +173,7 @@ export function DeviceManagementView({
     [createOrgQuery.data?.places]
   );
 
-  const targetOrgQuery = useOrganization(
-    (assigningDevice || reassigningDevice) && targetOrgId ? targetOrgId : ''
-  );
+  const targetOrgQuery = useOrganization(reassigningDevice && targetOrgId ? targetOrgId : '');
   const targetActivePlaces = useMemo(() => {
     const places = (targetOrgQuery.data?.places ?? []).filter((p) => p.isActive);
     if (reassigningDevice?.currentAssignment) {
@@ -257,19 +195,10 @@ export function DeviceManagementView({
   };
 
   const openEditModal = (device: Device) => {
-    editForm.reset({
-      serialNo: device.serialNo,
-      name: device.name ?? '',
-      streamUrl: device.streamUrl ?? '',
-      hasMic: device.hasMic,
-    });
     setEditingDeviceId(device.id);
   };
 
   const openAssignModal = (device: Device) => {
-    const initialOrgId = activeOrgs[0]?.id ?? '';
-    setTargetOrgId(initialOrgId);
-    setTargetPlaceId('');
     setAssigningDevice(device);
   };
 
@@ -286,9 +215,7 @@ export function DeviceManagementView({
   };
 
   const openStatusModal = (device: Device) => {
-    const allowed = ALLOWED_NEXT_STATUSES[device.status];
-    if (allowed.length === 0) return;
-    setNextStatus(allowed[0]);
+    if (ALLOWED_NEXT_DEVICE_STATUSES[device.status].length === 0) return;
     setStatusDevice(device);
   };
 
@@ -308,7 +235,7 @@ export function DeviceManagementView({
       createForm.reset();
       setSuccessInfo({
         title: 'Device Registered',
-        message: `"${created.serialNo}" has been created as ${STATUS_LABELS[created.status]}.`,
+        message: `"${created.serialNo}" has been created as ${DEVICE_STATUS_LABELS[created.status]}.`,
       });
     } catch (err) {
       const normalized = normalizeApiError(err);
@@ -317,62 +244,6 @@ export function DeviceManagementView({
         createForm.setError('serialNo', { message: msg });
       }
       toast.error(msg);
-    }
-  };
-
-  const handleEditSubmit = async (values: EditDeviceValues) => {
-    const loaded = editingDeviceQuery.data;
-    if (!loaded || updateDevice.isPending) return;
-
-    const payload: UpdateDevicePayload = {};
-    if (values.serialNo.trim() !== loaded.serialNo) {
-      payload.serialNo = values.serialNo.trim();
-    }
-    const nextName = values.name.trim() || null;
-    if (nextName !== (loaded.name ?? null)) {
-      payload.name = nextName;
-    }
-    const nextStream = values.streamUrl.trim() || null;
-    if (nextStream !== (loaded.streamUrl ?? null)) {
-      payload.streamUrl = nextStream;
-    }
-    if (values.hasMic !== loaded.hasMic) {
-      payload.hasMic = values.hasMic;
-    }
-
-    if (Object.keys(payload).length === 0) {
-      toast.info('No changes to save.');
-      return;
-    }
-
-    try {
-      await updateDevice.mutateAsync({ id: loaded.id, payload });
-      setEditingDeviceId('');
-      setSuccessInfo({
-        title: 'Device Updated',
-        message: `"${values.serialNo.trim()}" has been updated successfully.`,
-      });
-    } catch (err) {
-      const msg = getDeviceErrorMessage(err, 'Unable to update device.');
-      if (msg.toLowerCase().includes('serial')) {
-        editForm.setError('serialNo', { message: msg });
-      }
-      toast.error(msg);
-    }
-  };
-
-  const handleAssignConfirm = async () => {
-    if (!assigningDevice || !targetPlaceId || assignDevice.isPending) return;
-    try {
-      await assignDevice.mutateAsync({ id: assigningDevice.id, placeId: targetPlaceId });
-      const serial = assigningDevice.serialNo;
-      setAssigningDevice(null);
-      setSuccessInfo({
-        title: 'Device Assigned',
-        message: `"${serial}" has been assigned successfully.`,
-      });
-    } catch (err) {
-      toast.error(getDeviceErrorMessage(err, 'Unable to assign device.'));
     }
   };
 
@@ -403,7 +274,7 @@ export function DeviceManagementView({
       setReturningDevice(null);
       setSuccessInfo({
         title: 'Device Returned',
-        message: `"${serial}" has been returned and user access has been cleared.`,
+        message: `"${serial}" has been returned and moved to Returned Devices.`,
       });
     } catch (err) {
       toast.error(getDeviceErrorMessage(err, 'Unable to return device.'));
@@ -423,26 +294,11 @@ export function DeviceManagementView({
       setBulkReason('');
       setSuccessInfo({
         title: 'Devices Returned',
-        message: `${result.returnedCount} device(s) returned successfully.`,
+        message: `${result.returnedCount} device(s) returned and moved to Returned Devices.`,
       });
     } catch (err) {
       setConfirmBulkOpen(false);
       toast.error(getDeviceErrorMessage(err, 'Unable to return selected devices.'));
-    }
-  };
-
-  const handleStatusConfirm = async () => {
-    if (!statusDevice || updateDeviceStatus.isPending) return;
-    try {
-      await updateDeviceStatus.mutateAsync({ id: statusDevice.id, status: nextStatus });
-      const serial = statusDevice.serialNo;
-      setStatusDevice(null);
-      setSuccessInfo({
-        title: 'Device Status Updated',
-        message: `"${serial}" is now ${STATUS_LABELS[nextStatus]}.`,
-      });
-    } catch (err) {
-      toast.error(getDeviceErrorMessage(err, 'Unable to update device status.'));
     }
   };
 
@@ -458,7 +314,11 @@ export function DeviceManagementView({
   };
 
   const detailsRoute = (id: string) =>
-    isSuperAdmin ? ROUTES.SUPER_ADMIN.CAMERA_DETAILS(id) : ROUTES.ADMIN.CAMERA_DETAILS(id);
+    isUserMode
+      ? ROUTES.USER.CAMERA_DETAILS(id)
+      : isSuperAdmin
+      ? ROUTES.SUPER_ADMIN.CAMERA_DETAILS(id)
+      : ROUTES.ADMIN.CAMERA_DETAILS(id);
 
   const columns: ColumnDef<Device>[] = [
     ...(isSuperAdmin
@@ -488,8 +348,8 @@ export function DeviceManagementView({
       header: 'Device',
       render: (d) => (
         <div className={d.status === 'RETIRED' ? 'opacity-55' : ''}>
-          <p className="font-mono text-xs font-semibold text-slate-900">{d.serialNo}</p>
-          <p className="text-xs text-slate-500">{d.name || 'Unnamed device'}</p>
+          <p className="font-mono text-[15px] font-semibold text-slate-900">{d.serialNo}</p>
+          <p className="text-[13px] text-slate-600">{d.name || 'Unnamed device'}</p>
         </div>
       ),
     },
@@ -498,34 +358,40 @@ export function DeviceManagementView({
       header: 'Status',
       render: (d) => (
         <span
-          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-            STATUS_BADGE_CLASSES[d.status]
+          className={`inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-medium ${
+            DEVICE_STATUS_BADGE_CLASSES[d.status]
           }`}
         >
-          {STATUS_LABELS[d.status]}
+          {DEVICE_STATUS_LABELS[d.status]}
         </span>
       ),
     },
-    {
-      key: 'org',
-      header: 'Organization',
-      render: (d) => (
-        <span className={`text-xs text-slate-700 ${d.status === 'RETIRED' ? 'opacity-55' : ''}`}>
-          {d.currentAssignment?.org.name ?? '—'}
-        </span>
-      ),
-    },
+    ...(!isUserMode
+      ? [
+          {
+            key: 'org',
+            header: 'Organization',
+            render: (d: Device) => (
+              <span
+                className={`text-[15px] text-slate-700 ${d.status === 'RETIRED' ? 'opacity-55' : ''}`}
+              >
+                {d.currentAssignment?.org.name ?? '—'}
+              </span>
+            ),
+          } satisfies ColumnDef<Device>,
+        ]
+      : []),
     {
       key: 'place',
       header: 'Location',
       render: (d) =>
         d.currentAssignment ? (
           <div className={d.status === 'RETIRED' ? 'opacity-55' : ''}>
-            <p className="text-xs font-medium text-slate-900">{d.currentAssignment.place.name}</p>
-            <p className="text-[11px] text-slate-500">{d.currentAssignment.place.type}</p>
+            <p className="text-[15px] font-medium text-slate-900">{d.currentAssignment.place.name}</p>
+            <p className="text-[13px] font-semibold text-slate-600">{d.currentAssignment.place.type}</p>
           </div>
         ) : (
-          <span className="text-xs text-slate-400">Unassigned</span>
+          <span className="text-[14px] text-slate-500">Unassigned</span>
         ),
     },
     {
@@ -546,7 +412,7 @@ export function DeviceManagementView({
       key: 'lastSeenAt',
       header: 'Last Seen',
       render: (d) => (
-        <span className="text-xs text-slate-500">
+        <span className="text-[14px] text-slate-600">
           {d.lastSeenAt ? formatRelativeTime(d.lastSeenAt) : 'Never'}
         </span>
       ),
@@ -599,7 +465,7 @@ export function DeviceManagementView({
                     </Button>
                   </>
                 )}
-                {ALLOWED_NEXT_STATUSES[d.status].length > 0 && (
+                {ALLOWED_NEXT_DEVICE_STATUSES[d.status].length > 0 && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -616,10 +482,6 @@ export function DeviceManagementView({
       : []),
   ];
 
-  const isEditingLocked =
-    Boolean(editingDeviceQuery.data?.assignments?.length) ||
-    Boolean(editingDeviceQuery.data?.currentAssignment);
-
   const isReassignOrgChanging =
     Boolean(reassigningDevice?.currentAssignment?.org.id) &&
     Boolean(targetOrgId) &&
@@ -629,18 +491,17 @@ export function DeviceManagementView({
     <div className="space-y-5">
       {!embedded && (
         <PageHeader
-          title="Device Management"
-          description={
-            isSuperAdmin
-              ? 'Register cameras, manage assignments to locations, and track device lifecycle.'
-              : 'View assigned cameras across your organizations.'
-          }
+          title={isUserMode ? 'Camera View' : 'Device Management'}
           breadcrumbs={[
             {
               label: 'Dashboard',
-              to: isSuperAdmin ? ROUTES.SUPER_ADMIN.DASHBOARD : ROUTES.ADMIN.DASHBOARD,
+              to: isUserMode
+                ? ROUTES.USER.DASHBOARD
+                : isSuperAdmin
+                ? ROUTES.SUPER_ADMIN.DASHBOARD
+                : ROUTES.ADMIN.DASHBOARD,
             },
-            { label: 'Devices' },
+            { label: isUserMode ? 'Camera View' : 'Devices' },
           ]}
           actions={
             isSuperAdmin ? (
@@ -698,25 +559,26 @@ export function DeviceManagementView({
               options={[
                 { label: 'In Stock', value: 'IN_STOCK' },
                 { label: 'Assigned', value: 'ASSIGNED' },
-                { label: 'Returned', value: 'RETURNED' },
                 { label: 'Faulty', value: 'FAULTY' },
                 { label: 'Retired', value: 'RETIRED' },
               ]}
               className="w-36"
             />
           )}
-          <FilterDropdown
-            value={orgFilter}
-            onChange={(v) => {
-              setOrgFilter(v);
-              setPlaceFilter('ALL');
-              setPage(1);
-            }}
-            allLabel="All Organizations"
-            options={orgs.map((o) => ({ label: o.name, value: o.id }))}
-            className="w-44"
-          />
-          {orgFilter !== 'ALL' && (
+          {!hideOrg && (
+            <FilterDropdown
+              value={orgFilter}
+              onChange={(v) => {
+                setOrgFilter(v);
+                setPlaceFilter('ALL');
+                setPage(1);
+              }}
+              allLabel="All Organizations"
+              options={orgs.map((o) => ({ label: o.name, value: o.id }))}
+              className="w-44"
+            />
+          )}
+          {(isUserMode || Boolean(effectiveOrgId)) && (
             <FilterDropdown
               value={placeFilter}
               onChange={(v) => {
@@ -765,37 +627,33 @@ export function DeviceManagementView({
             autoComplete="off"
             className="space-y-4"
           >
-            <div className="space-y-1.5">
-              <Label>Serial Number (Hardware Device ID)</Label>
+            <div className="space-y-2">
+              <Label>Serial Number</Label>
               <Input placeholder="e.g. CAM-001" {...createForm.register('serialNo')} />
-              <p className="text-[11px] text-slate-500">
-                Enter the exact hardware device ID printed/configured for the camera. It cannot be
-                changed after the device has been assigned or has alerts or commands.
-              </p>
               {createForm.formState.errors.serialNo && (
-                <p className="text-xs text-red-600">
+                <p className="!mt-1 text-xs text-red-600">
                   {createForm.formState.errors.serialNo.message}
                 </p>
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Device Name (optional)</Label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Device Name</Label>
                 <Input placeholder="e.g. Atrium Camera" {...createForm.register('name')} />
                 {createForm.formState.errors.name && (
-                  <p className="text-xs text-red-600">{createForm.formState.errors.name.message}</p>
+                  <p className="!mt-1 text-xs text-red-600">{createForm.formState.errors.name.message}</p>
                 )}
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Stream URL (optional)</Label>
+              <div className="space-y-2">
+                <Label>Stream URL</Label>
                 <Input
                   placeholder="rtsp://cam.example.com/live"
                   {...createForm.register('streamUrl')}
                 />
                 {createForm.formState.errors.streamUrl && (
-                  <p className="text-xs text-red-600">
+                  <p className="!mt-1 text-xs text-red-600">
                     {createForm.formState.errors.streamUrl.message}
                   </p>
                 )}
@@ -811,18 +669,10 @@ export function DeviceManagementView({
               <span>Device has built-in microphone</span>
             </label>
 
-            <div className="space-y-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-              <div>
-                <p className="text-xs font-semibold text-slate-700">
-                  Assign to Location (optional)
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  Select a location to create this device as Assigned, or leave blank to create it
-                  In Stock.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
+            <div className="space-y-4 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <p className="text-xs font-semibold text-slate-700">Assign to Location</p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
                   <Label className="text-xs">Organization</Label>
                   <Select
                     options={[
@@ -834,7 +684,7 @@ export function DeviceManagementView({
                     })}
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <Label className="text-xs">Location</Label>
                   <Select
                     disabled={!watchedCreateOrgId}
@@ -868,135 +718,16 @@ export function DeviceManagementView({
         </DialogContent>
       </Dialog>
 
-      {/* Edit Device Modal (API 35) */}
-      <Dialog
-        open={Boolean(editingDeviceId)}
-        onOpenChange={(open) => !open && setEditingDeviceId('')}
-      >
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Edit Device</DialogTitle>
-          </DialogHeader>
-          {editingDeviceQuery.isLoading ? (
-            <LoadingSkeleton rows={4} />
-          ) : (
-            <form
-              onSubmit={editForm.handleSubmit(handleEditSubmit)}
-              autoComplete="off"
-              className="space-y-3.5"
-            >
-              <div className="space-y-1.5">
-                <Label>Serial Number</Label>
-                <Input disabled={isEditingLocked} {...editForm.register('serialNo')} />
-                {isEditingLocked && (
-                  <p className="text-[11px] text-amber-700">
-                    Serial number cannot be changed after the device has been assigned or has
-                    alerts/commands.
-                  </p>
-                )}
-                {editForm.formState.errors.serialNo && (
-                  <p className="text-xs text-red-600">
-                    {editForm.formState.errors.serialNo.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Device Name</Label>
-                <Input placeholder="Optional device name" {...editForm.register('name')} />
-                {editForm.formState.errors.name && (
-                  <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Stream URL</Label>
-                <Input
-                  placeholder="rtsp://cam.example.com/live"
-                  {...editForm.register('streamUrl')}
-                />
-                {editForm.formState.errors.streamUrl && (
-                  <p className="text-xs text-red-600">
-                    {editForm.formState.errors.streamUrl.message}
-                  </p>
-                )}
-              </div>
-
-              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  {...editForm.register('hasMic')}
-                  className="rounded border-slate-300"
-                />
-                <span>Device has built-in microphone</span>
-              </label>
-
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setEditingDeviceId('')}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={updateDevice.isPending}>
-                  {updateDevice.isPending ? 'Saving...' : 'Save Changes'}
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Assign Device Modal (API 36) */}
-      <Dialog
-        open={Boolean(assigningDevice)}
-        onOpenChange={(open) => !open && setAssigningDevice(null)}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Assign Device · {assigningDevice?.serialNo}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3.5">
-            <div className="space-y-1.5">
-              <Label>Organization</Label>
-              <Select
-                value={targetOrgId}
-                onChange={(e) => {
-                  setTargetOrgId(e.target.value);
-                  setTargetPlaceId('');
-                }}
-                options={[
-                  { label: 'Select organization', value: '' },
-                  ...activeOrgs.map((o) => ({ label: o.name, value: o.id })),
-                ]}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Location (Active)</Label>
-              <Select
-                value={targetPlaceId}
-                disabled={!targetOrgId}
-                onChange={(e) => setTargetPlaceId(e.target.value)}
-                options={[
-                  { label: 'Select location', value: '' },
-                  ...targetActivePlaces.map((p) => ({
-                    label: `${p.name} (${p.type})`,
-                    value: p.id,
-                  })),
-                ]}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAssigningDevice(null)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleAssignConfirm}
-              disabled={!targetPlaceId || assignDevice.isPending}
-            >
-              {assignDevice.isPending ? 'Assigning...' : 'Assign Device'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeviceActionModals
+        editingDeviceId={editingDeviceId}
+        onCloseEdit={() => setEditingDeviceId('')}
+        assigningDevice={assigningDevice}
+        onCloseAssign={() => setAssigningDevice(null)}
+        statusDevice={statusDevice}
+        onCloseStatus={() => setStatusDevice(null)}
+        activeOrgs={activeOrgs}
+        onSuccess={(info) => setSuccessInfo(info)}
+      />
 
       {/* Reassign Device Modal (API 37) */}
       <Dialog
@@ -1007,15 +738,15 @@ export function DeviceManagementView({
           <DialogHeader>
             <DialogTitle>Reassign Device · {reassigningDevice?.serialNo}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3.5">
+          <div className="space-y-4">
             {reassigningDevice?.currentAssignment && (
-              <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs text-slate-600">
+              <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-slate-600">
                 Current: <strong>{reassigningDevice.currentAssignment.org.name}</strong> ·{' '}
                 {reassigningDevice.currentAssignment.place.name} (
                 {reassigningDevice.currentAssignment.place.type})
               </div>
             )}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>Target Organization</Label>
               <Select
                 value={targetOrgId}
@@ -1029,7 +760,7 @@ export function DeviceManagementView({
                 ]}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>Target Location (Active)</Label>
               <Select
                 value={targetPlaceId}
@@ -1044,11 +775,13 @@ export function DeviceManagementView({
                 ]}
               />
             </div>
-            {isReassignOrgChanging && (
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-2.5 py-1.5">
-                User access to this device will be cleared.
-              </p>
-            )}
+            <div className="collapse-panel" data-open={Boolean(isReassignOrgChanging)}>
+              <div className="collapse-panel-inner">
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+                  User access to this device will be cleared.
+                </p>
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setReassigningDevice(null)}>
@@ -1073,12 +806,12 @@ export function DeviceManagementView({
           <DialogHeader>
             <DialogTitle>Return Device · {returningDevice?.serialNo}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-2.5 py-1.5">
+          <div className="space-y-4">
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
               Returning this device marks it as Returned and removes user access to it.
             </p>
-            <div className="space-y-1.5">
-              <Label>Return Reason (optional, max 500 chars)</Label>
+            <div className="space-y-2">
+              <Label>Return Reason</Label>
               <Textarea
                 value={returnReason}
                 onChange={(e) => setReturnReason(e.target.value)}
@@ -1104,13 +837,13 @@ export function DeviceManagementView({
           <DialogHeader>
             <DialogTitle>Return Selected Devices ({selectedIds.length})</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-2.5 py-1.5">
+          <div className="space-y-4">
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
               This is an all-or-nothing batch return. Users will lose access to all returned
               devices.
             </p>
-            <div className="space-y-1.5">
-              <Label>Shared Return Reason (optional, max 500 chars)</Label>
+            <div className="space-y-2">
+              <Label>Shared Return Reason</Label>
               <Textarea
                 value={bulkReason}
                 onChange={(e) => setBulkReason(e.target.value)}
@@ -1138,46 +871,6 @@ export function DeviceManagementView({
         isLoading={returnDevicesBulk.isPending}
         onConfirm={handleBulkReturnConfirm}
       />
-
-      {/* Change Status Modal (API 40) */}
-      <Dialog open={Boolean(statusDevice)} onOpenChange={(open) => !open && setStatusDevice(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Change Device Status · {statusDevice?.serialNo}</DialogTitle>
-          </DialogHeader>
-          {statusDevice && (
-            <div className="space-y-3">
-              <p className="text-xs text-slate-600">
-                Current status: <strong>{STATUS_LABELS[statusDevice.status]}</strong>
-              </p>
-              <div className="space-y-1.5">
-                <Label>Next Status</Label>
-                <Select
-                  value={nextStatus}
-                  onChange={(e) => setNextStatus(e.target.value as DeviceStatus)}
-                  options={ALLOWED_NEXT_STATUSES[statusDevice.status].map((s) => ({
-                    label: STATUS_LABELS[s],
-                    value: s,
-                  }))}
-                />
-              </div>
-              {nextStatus === 'RETIRED' && (
-                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-[8px] px-2.5 py-1.5">
-                  Retiring a device is final and cannot be reversed.
-                </p>
-              )}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setStatusDevice(null)}>
-              Cancel
-            </Button>
-            <Button onClick={handleStatusConfirm} disabled={updateDeviceStatus.isPending}>
-              {updateDeviceStatus.isPending ? 'Updating...' : 'Update Status'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <SuccessDialog
         open={Boolean(successInfo)}

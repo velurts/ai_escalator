@@ -75,15 +75,15 @@ export function DataTable<T>({
   return (
     <Card className="overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
+        <table className="w-full border-collapse text-left text-[15px]">
           <thead>
-            <tr className="border-b border-[#E2E8F0] bg-slate-50/80">
+            <tr className="border-b-2 border-[#CBD5E1] bg-slate-100/90">
               {columns.map((col) => (
                 <th
                   key={col.key}
                   className={cn(
-                    'px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap',
-                    col.sortable && onSort && 'cursor-pointer select-none hover:text-slate-800',
+                    'px-4 py-3.5 text-[13px] font-bold uppercase tracking-wide text-slate-800 whitespace-nowrap',
+                    col.sortable && onSort && 'cursor-pointer select-none hover:text-slate-950',
                     col.className
                   )}
                   onClick={() => col.sortable && onSort && onSort(col.key)}
@@ -119,7 +119,7 @@ export function DataTable<T>({
                 )}
               >
                 {columns.map((col) => (
-                  <td key={col.key} className={cn('px-4 py-3 text-slate-700', col.className)}>
+                  <td key={col.key} className={cn('px-4 py-4 text-[15px] font-medium text-slate-900', col.className)}>
                     {col.render(row)}
                   </td>
                 ))}
