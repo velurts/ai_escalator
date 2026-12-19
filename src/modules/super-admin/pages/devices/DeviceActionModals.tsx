@@ -124,7 +124,7 @@ function DeviceEditForm({
         <Label>Serial Number</Label>
         <Input disabled={isLocked} {...form.register('serialNo')} />
         {isLocked && (
-          <p className="!mt-1 text-[11px] text-amber-700">
+          <p className="!mt-1 text-xs font-medium text-amber-800">
             Serial number cannot be changed once the device has been assigned or has alerts or
             commands.
           </p>

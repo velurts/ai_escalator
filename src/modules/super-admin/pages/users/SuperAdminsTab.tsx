@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Edit, Eye, EyeOff, KeyRound, Plus, Power } from 'lucide-react';
+import { Edit, Eye, EyeOff, KeyRound, Plus, Power, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -19,12 +19,19 @@ import { DataTable, type ColumnDef } from '@/modules/shared/components/common/Da
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { FilterDropdown } from '@/modules/shared/components/common/FilterDropdown';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
+import { NotificationSettingsFields } from '@/modules/shared/components/common/NotificationSettingsFields';
+import {
+  createNotificationDraft,
+  validateNotificationDraft,
+  type NotificationDraft,
+} from '@/modules/shared/utils/notificationDraft';
 import { SearchInput } from '@/modules/shared/components/common/SearchInput';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
 import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog';
 import { useDebounce } from '@/modules/shared/hooks/useDebounce';
 import {
   useCreateSuperAdmin,
+  useDeleteSuperAdmin,
   useSuperAdmin,
   useSuperAdmins,
   useUpdateSuperAdmin,
@@ -111,11 +118,27 @@ export function SuperAdminsTab() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [createNotif, setCreateNotif] = useState<NotificationDraft>(() =>
+    createNotificationDraft()
+  );
   const [editingSAId, setEditingSAId] = useState<string>('');
-  const [pendingEdit, setPendingEdit] = useState<EditValues | null>(null);
+  const [editNotifOverride, setEditNotifOverride] = useState<{
+    saId: string;
+    draft: NotificationDraft;
+  } | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<{
+    values: EditValues;
+    notifPayload: {
+      emails?: string[];
+      mobile?: string | null;
+      emailNotificationEnabled?: boolean;
+      smsNotificationEnabled?: boolean;
+    };
+  } | null>(null);
   const [resetPasswordTarget, setResetPasswordTarget] = useState<SuperAdmin | null>(null);
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [togglingSA, setTogglingSA] = useState<SuperAdmin | null>(null);
+  const [deletingSA, setDeletingSA] = useState<SuperAdmin | null>(null);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useSuperAdmins({
@@ -129,6 +152,7 @@ export function SuperAdminsTab() {
   const createMutation = useCreateSuperAdmin();
   const updateMutation = useUpdateSuperAdmin();
   const statusMutation = useUpdateSuperAdminStatus();
+  const deleteMutation = useDeleteSuperAdmin();
   const resetPasswordMutation = useResetUserPassword();
 
   const createForm = useForm<CreateValues>({
@@ -155,14 +179,30 @@ export function SuperAdminsTab() {
     }
   }, [editingSAId, editQuery.data, editForm]);
 
+  const editNotif: NotificationDraft =
+    editNotifOverride && editNotifOverride.saId === editingSAId
+      ? editNotifOverride.draft
+      : createNotificationDraft(editQuery.data);
+
+  const setEditNotif: React.Dispatch<React.SetStateAction<NotificationDraft>> = (updater) => {
+    setEditNotifOverride((prev) => {
+      const base =
+        prev && prev.saId === editingSAId ? prev.draft : createNotificationDraft(editQuery.data);
+      const next = typeof updater === 'function' ? updater(base) : updater;
+      return { saId: editingSAId, draft: next };
+    });
+  };
+
   const openCreateModal = () => {
     createForm.reset({ name: '', username: '', password: '' });
+    setCreateNotif(createNotificationDraft());
     setShowPassword(false);
     setCreateOpen(true);
   };
 
   const openEditModal = (sa: SuperAdmin) => {
     setPendingEdit(null);
+    setEditNotifOverride(null);
     editForm.reset({ name: sa.name, username: sa.username });
     setEditingSAId(sa.id);
   };
@@ -178,11 +218,21 @@ export function SuperAdminsTab() {
   };
 
   const handleCreate = async (values: CreateValues) => {
+    const check = validateNotificationDraft(createNotif);
+    if (!check.valid) {
+      setCreateNotif((prev) => ({ ...prev, ...check.errors }));
+      return;
+    }
+
     try {
       await createMutation.mutateAsync({
         name: values.name.trim(),
         username: values.username.trim().toLowerCase(),
         password: values.password,
+        emails: createNotif.emails,
+        mobile: check.cleanedMobile,
+        emailNotificationEnabled: createNotif.emailNotificationEnabled,
+        smsNotificationEnabled: createNotif.smsNotificationEnabled,
       });
       setCreateOpen(false);
       setSuccessInfo({
@@ -191,8 +241,18 @@ export function SuperAdminsTab() {
       });
     } catch (err) {
       const normalized = normalizeApiError(err);
+      const msg = normalized.message || '';
+      const lower = msg.toLowerCase();
       if (normalized.status === 409) {
         createForm.setError('username', { message: 'Username already taken.' });
+      } else if (lower.includes('email notification')) {
+        setCreateNotif((prev) => ({ ...prev, emailSwitchError: msg }));
+      } else if (lower.includes('email')) {
+        setCreateNotif((prev) => ({ ...prev, emailError: msg }));
+      } else if (lower.includes('sms notification')) {
+        setCreateNotif((prev) => ({ ...prev, smsSwitchError: msg }));
+      } else if (lower.includes('mobile')) {
+        setCreateNotif((prev) => ({ ...prev, mobileError: msg }));
       }
       toast.error(getSuperAdminErrorMessage(err, 'Unable to create Super Admin account.'));
     }
@@ -201,30 +261,69 @@ export function SuperAdminsTab() {
   const handleEditSubmit = (values: EditValues) => {
     const loadedSA = editQuery.data;
     if (!loadedSA) return;
+
+    const check = validateNotificationDraft(editNotif);
+    if (!check.valid) {
+      setEditNotif((prev) => ({ ...prev, ...check.errors }));
+      return;
+    }
+
     const hasNameChange = values.name.trim() !== loadedSA.name;
     const hasUsernameChange = values.username.trim().toLowerCase() !== loadedSA.username;
-    if (!hasNameChange && !hasUsernameChange) {
+
+    const notifPayload: {
+      emails?: string[];
+      mobile?: string | null;
+      emailNotificationEnabled?: boolean;
+      smsNotificationEnabled?: boolean;
+    } = {};
+    const origEmails = loadedSA.emails ?? [];
+    if (
+      editNotif.emails.length !== origEmails.length ||
+      editNotif.emails.some((e, i) => e !== origEmails[i])
+    ) {
+      notifPayload.emails = editNotif.emails;
+    }
+    if ((check.cleanedMobile ?? null) !== (loadedSA.mobile ?? null)) {
+      notifPayload.mobile = check.cleanedMobile;
+    }
+    if (editNotif.emailNotificationEnabled !== Boolean(loadedSA.emailNotificationEnabled)) {
+      notifPayload.emailNotificationEnabled = editNotif.emailNotificationEnabled;
+    }
+    if (editNotif.smsNotificationEnabled !== Boolean(loadedSA.smsNotificationEnabled)) {
+      notifPayload.smsNotificationEnabled = editNotif.smsNotificationEnabled;
+    }
+
+    if (!hasNameChange && !hasUsernameChange && Object.keys(notifPayload).length === 0) {
       toast.info('No changes to save.');
       return;
     }
-    setPendingEdit(values);
+    setPendingEdit({ values, notifPayload });
   };
 
   const confirmEdit = async () => {
     const loadedSA = editQuery.data;
     if (!loadedSA || !pendingEdit) return;
-    const payload: { name?: string; username?: string } = {};
-    if (pendingEdit.name.trim() !== loadedSA.name) {
-      payload.name = pendingEdit.name.trim();
+    const payload: {
+      name?: string;
+      username?: string;
+      emails?: string[];
+      mobile?: string | null;
+      emailNotificationEnabled?: boolean;
+      smsNotificationEnabled?: boolean;
+    } = { ...pendingEdit.notifPayload };
+    if (pendingEdit.values.name.trim() !== loadedSA.name) {
+      payload.name = pendingEdit.values.name.trim();
     }
-    if (pendingEdit.username.trim().toLowerCase() !== loadedSA.username) {
-      payload.username = pendingEdit.username.trim().toLowerCase();
+    if (pendingEdit.values.username.trim().toLowerCase() !== loadedSA.username) {
+      payload.username = pendingEdit.values.username.trim().toLowerCase();
     }
 
     try {
       await updateMutation.mutateAsync({ id: loadedSA.id, payload });
-      const updatedName = pendingEdit.name.trim();
+      const updatedName = pendingEdit.values.name.trim();
       setPendingEdit(null);
+      setEditNotifOverride(null);
       setEditingSAId('');
       setSuccessInfo({
         title: 'Super Admin Updated',
@@ -232,8 +331,18 @@ export function SuperAdminsTab() {
       });
     } catch (err) {
       const normalized = normalizeApiError(err);
+      const msg = normalized.message || '';
+      const lower = msg.toLowerCase();
       if (normalized.status === 409) {
         editForm.setError('username', { message: 'Username already taken.' });
+      } else if (lower.includes('email notification')) {
+        setEditNotif((prev) => ({ ...prev, emailSwitchError: msg }));
+      } else if (lower.includes('email')) {
+        setEditNotif((prev) => ({ ...prev, emailError: msg }));
+      } else if (lower.includes('sms notification')) {
+        setEditNotif((prev) => ({ ...prev, smsSwitchError: msg }));
+      } else if (lower.includes('mobile')) {
+        setEditNotif((prev) => ({ ...prev, mobileError: msg }));
       }
       setPendingEdit(null);
       toast.error(getSuperAdminErrorMessage(err, 'Unable to update Super Admin account.'));
@@ -286,22 +395,24 @@ export function SuperAdminsTab() {
 
   const columns: ColumnDef<SuperAdmin>[] = [
     {
-      key: 'name',
-      header: 'Super Admin',
+      key: 'username',
+      header: 'Username',
       render: (sa) => (
-        <div className="flex items-center gap-2.5">
-          <div>
-            <p className="font-semibold text-slate-900">{sa.name}</p>
-            <p className="text-xs text-slate-500">@{sa.username}</p>
-          </div>
-        </div>
+        <span className="font-semibold text-slate-900">{sa.username}</span>
+      ),
+    },
+    {
+      key: 'password',
+      header: 'Password',
+      render: (sa) => (
+        <span className="font-mono text-[15px] text-slate-800">{sa.password || '—'}</span>
       ),
     },
     {
       key: 'role',
       header: 'Role',
       render: (sa) => (
-        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-[#123B32]">
+        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[13px] font-medium text-[#123B32]">
           {sa.role}
         </span>
       ),
@@ -315,7 +426,7 @@ export function SuperAdminsTab() {
       key: 'lastLoginAt',
       header: 'Last Login',
       render: (sa) => (
-        <span className="text-xs text-slate-500">
+        <span className="text-[14px] text-slate-600">
           {sa.lastLoginAt ? formatDateTime(sa.lastLoginAt) : 'Never'}
         </span>
       ),
@@ -323,7 +434,7 @@ export function SuperAdminsTab() {
     {
       key: 'createdAt',
       header: 'Created',
-      render: (sa) => <span className="text-xs text-slate-500">{formatDate(sa.createdAt)}</span>,
+      render: (sa) => <span className="text-[14px] text-slate-600">{formatDate(sa.createdAt)}</span>,
     },
     {
       key: 'actions',
@@ -349,6 +460,17 @@ export function SuperAdminsTab() {
               onClick={() => handleRequestToggleStatus(sa)}
             >
               <Power className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-red-600 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
+              title={isSelf ? 'Cannot delete your own account' : 'Delete super admin'}
+              aria-label={`Delete ${sa.name}`}
+              disabled={deleteMutation.isPending || isSelf}
+              onClick={() => setDeletingSA(sa)}
+            >
+              <Trash2 className="h-4 w-4" />
             </Button>
           </div>
         );
@@ -409,7 +531,7 @@ export function SuperAdminsTab() {
 
       {/* Create Super Admin Modal */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Create Super Admin</DialogTitle>
           </DialogHeader>
@@ -458,6 +580,13 @@ export function SuperAdminsTab() {
               )}
             </div>
 
+            <NotificationSettingsFields
+              idPrefix="sa-create-notif"
+              helperText="Super admins receive CRITICAL alerts only."
+              draft={createNotif}
+              onChange={setCreateNotif}
+            />
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Cancel
@@ -480,7 +609,7 @@ export function SuperAdminsTab() {
           }
         }}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Super Admin</DialogTitle>
           </DialogHeader>
@@ -513,6 +642,13 @@ export function SuperAdminsTab() {
                   </p>
                 )}
               </div>
+
+              <NotificationSettingsFields
+                idPrefix="sa-edit-notif"
+                helperText="Super admins receive CRITICAL alerts only."
+                draft={editNotif}
+                onChange={setEditNotif}
+              />
 
               <DialogFooter className="sm:justify-between">
                 <Button
@@ -654,6 +790,31 @@ export function SuperAdminsTab() {
         variant="warning"
         isLoading={statusMutation.isPending}
         onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingSA)}
+        onOpenChange={(open) => !open && setDeletingSA(null)}
+        title="Delete Super Admin"
+        description={`Permanently delete "${deletingSA?.name}" (@${deletingSA?.username})? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        isLoading={deleteMutation.isPending}
+        onConfirm={async () => {
+          if (!deletingSA || deleteMutation.isPending) return;
+          try {
+            await deleteMutation.mutateAsync(deletingSA.id);
+            const name = deletingSA.name;
+            setDeletingSA(null);
+            setSuccessInfo({
+              title: 'Super Admin Deleted',
+              message: `"${name}" has been deleted permanently.`,
+            });
+          } catch (err) {
+            setDeletingSA(null);
+            toast.error(getSuperAdminErrorMessage(err, 'Unable to delete Super Admin.'));
+          }
+        }}
       />
 
       <SuccessDialog

@@ -29,6 +29,7 @@ interface BackendUser {
   id: number | string;
   name: string;
   username: string;
+  password?: string;
   role?: string;
   orgId?: number | string | null;
   accessType?: UserAccessType | string;
@@ -130,6 +131,7 @@ function mapBackendUser(raw: BackendUser): User {
     name: raw.name,
     fullName: raw.name,
     username: raw.username,
+    password: raw.password,
     phone: '',
     orgId: resolvedOrgId,
     organizationId: resolvedOrgId ?? '',
@@ -316,6 +318,13 @@ export const userService = {
       { newPassword: payload.newPassword }
     );
     return res.data.data ?? { message: 'Password reset successfully.' };
+  },
+
+  async deleteUser(id: string): Promise<{ id: string }> {
+    const res = await apiClient.delete<APIResponse<{ id: number | string }>>(
+      API_CONFIG.endpoints.USERS.remove(id)
+    );
+    return { id: String(res.data.data?.id ?? id) };
   },
 
   async getUserAccess(id: string): Promise<UserAccessConfig> {

@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Plus,
   Power,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -41,6 +42,7 @@ import {
   useAdmin,
   useAdmins,
   useCreateAdmin,
+  useDeleteAdmin,
   useUpdateAdmin,
   useUpdateAdminOrganizations,
   useUpdateAdminStatus,
@@ -173,6 +175,7 @@ export function AdminsTab() {
   const [confirmOrgReplaceOpen, setConfirmOrgReplaceOpen] = useState(false);
 
   const [togglingAdmin, setTogglingAdmin] = useState<AdminAccount | null>(null);
+  const [deletingAdmin, setDeletingAdmin] = useState<AdminAccount | null>(null);
   const [resetPasswordAdmin, setResetPasswordAdmin] = useState<AdminAccount | null>(null);
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
@@ -195,6 +198,7 @@ export function AdminsTab() {
   const updateMutation = useUpdateAdmin();
   const updateOrgsMutation = useUpdateAdminOrganizations();
   const statusMutation = useUpdateAdminStatus();
+  const deleteMutation = useDeleteAdmin();
   const resetPasswordMutation = useResetUserPassword();
 
   const createForm = useForm<CreateValues>({
@@ -536,15 +540,17 @@ export function AdminsTab() {
 
   const columns: ColumnDef<AdminAccount>[] = [
     {
-      key: 'name',
-      header: 'Admin',
+      key: 'username',
+      header: 'Username',
       render: (a) => (
-        <div className="flex items-center gap-2.5">
-          <div>
-            <p className="font-semibold text-slate-900">{a.name}</p>
-            <p className="text-xs text-slate-500">@{a.username}</p>
-          </div>
-        </div>
+        <span className="font-semibold text-slate-900">{a.username}</span>
+      ),
+    },
+    {
+      key: 'password',
+      header: 'Password',
+      render: (a) => (
+        <span className="font-mono text-[15px] text-slate-800">{a.password || '—'}</span>
       ),
     },
     {
@@ -556,10 +562,10 @@ export function AdminsTab() {
             {a.organizations.map((org) => (
               <span
                 key={org.id}
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${
                   org.isActive
                     ? 'bg-emerald-50 text-[#123B32] border border-emerald-200'
-                    : 'bg-slate-100 text-slate-500 border border-slate-200'
+                    : 'bg-slate-100 text-slate-600 border border-slate-200'
                 }`}
               >
                 {org.name}
@@ -568,7 +574,7 @@ export function AdminsTab() {
             ))}
           </div>
         ) : (
-          <span className="text-xs text-slate-400">No organizations assigned</span>
+          <span className="text-[14px] text-slate-500">No organizations assigned</span>
         ),
     },
     {
@@ -616,7 +622,7 @@ export function AdminsTab() {
       key: 'lastLoginAt',
       header: 'Last Login',
       render: (a) => (
-        <span className="text-xs text-slate-500">
+        <span className="text-[14px] text-slate-600">
           {a.lastLoginAt ? formatDateTime(a.lastLoginAt) : 'Never'}
         </span>
       ),
@@ -624,7 +630,7 @@ export function AdminsTab() {
     {
       key: 'createdAt',
       header: 'Created',
-      render: (a) => <span className="text-xs text-slate-500">{formatDate(a.createdAt)}</span>,
+      render: (a) => <span className="text-[14px] text-slate-600">{formatDate(a.createdAt)}</span>,
     },
     {
       key: 'actions',
@@ -658,6 +664,17 @@ export function AdminsTab() {
               onClick={() => handleRequestToggleStatus(a)}
             >
               <Power className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-red-600 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
+              title={isSelf ? 'Cannot delete your own account' : 'Delete admin'}
+              aria-label={`Delete ${a.name}`}
+              disabled={deleteMutation.isPending || isSelf}
+              onClick={() => setDeletingAdmin(a)}
+            >
+              <Trash2 className="h-4 w-4" />
             </Button>
           </div>
         );
@@ -767,7 +784,7 @@ export function AdminsTab() {
             />
           </div>
           {draft.emailSwitchError && (
-            <p className="text-[11px] text-red-600 animate-card-enter">{draft.emailSwitchError}</p>
+            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.emailSwitchError}</p>
           )}
         </div>
 
@@ -787,7 +804,7 @@ export function AdminsTab() {
             />
           </div>
           {draft.smsSwitchError && (
-            <p className="text-[11px] text-red-600 animate-card-enter">{draft.smsSwitchError}</p>
+            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.smsSwitchError}</p>
           )}
         </div>
       </div>
@@ -1241,6 +1258,31 @@ export function AdminsTab() {
         variant="warning"
         isLoading={statusMutation.isPending}
         onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingAdmin)}
+        onOpenChange={(open) => !open && setDeletingAdmin(null)}
+        title="Delete Admin"
+        description={`Permanently delete "${deletingAdmin?.name}" (@${deletingAdmin?.username})? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        isLoading={deleteMutation.isPending}
+        onConfirm={async () => {
+          if (!deletingAdmin || deleteMutation.isPending) return;
+          try {
+            await deleteMutation.mutateAsync(deletingAdmin.id);
+            const name = deletingAdmin.name;
+            setDeletingAdmin(null);
+            setSuccessInfo({
+              title: 'Admin Deleted',
+              message: `"${name}" has been deleted permanently.`,
+            });
+          } catch (err) {
+            setDeletingAdmin(null);
+            toast.error(getAdminErrorMessage(err, 'Unable to delete Admin.'));
+          }
+        }}
       />
 
       <SuccessDialog

@@ -146,6 +146,12 @@ export const deviceService = {
         query.placeId = normalizeId(placeStr);
       }
     }
+    if (params?.placeType !== undefined && params.placeType !== null) {
+      const typeStr = String(params.placeType).trim().toUpperCase();
+      if (typeStr === 'LIFT' || typeStr === 'ESCALATOR') {
+        query.placeType = typeStr;
+      }
+    }
 
     const res = await apiClient.get<APIResponse<BackendDeviceListResponse>>(
       API_CONFIG.endpoints.DEVICES.list,

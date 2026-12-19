@@ -30,6 +30,7 @@ import { SuccessDialog } from '@/modules/shared/components/common/SuccessDialog'
 import { ROUTES } from '@/config/routes';
 import {
   useCreateOrganization,
+  useDeleteOrganization,
   useOrganization,
   useOrganizations,
   useUpdateOrganization,
@@ -120,6 +121,16 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     payload: UpdateOrganizationPayload;
   } | null>(null);
   const [togglingOrg, setTogglingOrg] = useState<Organization | null>(null);
+  const [deletingOrg, setDeletingOrg] = useState<Organization | null>(null);
+  const [pendingPlaceRemoval, setPendingPlaceRemoval] = useState<{
+    index: number;
+    placeId?: string;
+    name: string;
+  } | null>(null);
+  const [blockedPlaceRemoval, setBlockedPlaceRemoval] = useState<{
+    name: string;
+    activeDevices: number;
+  } | null>(null);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useOrganizations({
@@ -158,6 +169,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
   const createOrg = useCreateOrganization();
   const updateOrg = useUpdateOrganization();
   const updateOrgStatus = useUpdateOrganizationStatus();
+  const deleteOrg = useDeleteOrganization();
 
   const {
     control,
@@ -233,6 +245,8 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     setCreateOpen(false);
     setEditingOrgId('');
     setPendingEdit(null);
+    setPendingPlaceRemoval(null);
+    setBlockedPlaceRemoval(null);
     setFormError('');
     setRemovedState({ orgId: '', ids: [] });
   };
@@ -420,6 +434,22 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     }
   };
 
+  const confirmDeleteOrg = async () => {
+    if (!deletingOrg || deleteOrg.isPending) return;
+    try {
+      await deleteOrg.mutateAsync(deletingOrg.id);
+      const orgName = deletingOrg.name;
+      setDeletingOrg(null);
+      setSuccessInfo({
+        title: 'Organization Deleted',
+        message: `"${orgName}" has been deleted permanently.`,
+      });
+    } catch (err) {
+      setDeletingOrg(null);
+      toast.error(getOrganizationErrorMessage(err, 'Unable to delete organization.'));
+    }
+  };
+
   const columns: ColumnDef<Organization>[] = [
     {
       key: 'name',
@@ -438,7 +468,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
       render: (org) => {
         const count = org.placesCount ?? org.places?.length ?? 0;
         return (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
+          <span className="inline-flex items-center gap-1 text-[15px] font-medium text-slate-700">
             {count} {count === 1 ? 'Location' : 'Locations'}
           </span>
         );
@@ -452,7 +482,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
     {
       key: 'createdAt',
       header: 'Created',
-      render: (org) => <span className="text-xs text-slate-500">{formatDate(org.createdAt)}</span>,
+      render: (org) => <span className="text-[14px] text-slate-600">{formatDate(org.createdAt)}</span>,
     },
     {
       key: 'actions',
@@ -480,6 +510,17 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                 onClick={() => setTogglingOrg(org)}
               >
                 <Power className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                title="Delete organization"
+                aria-label={`Delete ${org.name}`}
+                disabled={deleteOrg.isPending}
+                onClick={() => setDeletingOrg(org)}
+              >
+                <Trash2 className="h-4 w-4" />
               </Button>
             </>
           )}
@@ -663,8 +704,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-slate-700">
-                              Location #{index + 1}
-                              {isExistingPlace ? '' : ' (New)'}
+                              Location {index + 1}
                             </span>
                             <div className="flex items-center gap-3">
                               {isExistingPlace && (
@@ -686,15 +726,33 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                disabled={isExistingPlace && hasActiveDevices}
-                                className="h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
+                                className={
+                                  isExistingPlace && hasActiveDevices
+                                    ? 'h-7 w-7 text-amber-600 hover:bg-amber-50 hover:text-amber-700'
+                                    : 'h-7 w-7 text-red-600 hover:bg-red-50 hover:text-red-700'
+                                }
                                 title={
                                   isExistingPlace && hasActiveDevices
-                                    ? 'Cannot remove location with active devices'
-                                    : 'Remove location'
+                                    ? 'Return the assigned device(s) before deleting this location'
+                                    : 'Delete location'
                                 }
-                                aria-label={`Remove location ${index + 1}`}
-                                onClick={() => handleRemovePlaceRow(index, rowValue?.placeId)}
+                                aria-label={`Delete location ${index + 1}`}
+                                onClick={() => {
+                                  const displayName =
+                                    rowValue?.name?.trim() || `Location ${index + 1}`;
+                                  if (isExistingPlace && hasActiveDevices) {
+                                    setBlockedPlaceRemoval({
+                                      name: displayName,
+                                      activeDevices: rowValue?.activeDevices ?? 1,
+                                    });
+                                  } else {
+                                    setPendingPlaceRemoval({
+                                      index,
+                                      placeId: rowValue?.placeId,
+                                      name: displayName,
+                                    });
+                                  }
+                                }}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -754,9 +812,9 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                           </div>
 
                           {hasActiveDevices && (
-                            <p className="text-[11px] text-amber-700">
-                              Type, Active status, and removal are locked while a device is
-                              currently assigned ({rowValue?.activeDevices} active).
+                            <p className="text-xs font-medium text-amber-800">
+                              A device is currently assigned ({rowValue?.activeDevices} active).
+                              Return the device first before deleting or deactivating this location.
                             </p>
                           )}
                         </div>
@@ -813,6 +871,50 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
         variant="warning"
         isLoading={updateOrgStatus.isPending}
         onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingOrg)}
+        onOpenChange={(open) => !open && setDeletingOrg(null)}
+        title="Delete Organization"
+        description={`Permanently delete "${deletingOrg?.name}" and any unused locations? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        isLoading={deleteOrg.isPending}
+        onConfirm={confirmDeleteOrg}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingPlaceRemoval)}
+        onOpenChange={(open) => !open && setPendingPlaceRemoval(null)}
+        title="Delete Location"
+        description={
+          pendingPlaceRemoval?.placeId
+            ? `Are you sure you want to delete "${pendingPlaceRemoval.name}"? This will be permanently deleted when you save changes.`
+            : `Are you sure you want to delete "${pendingPlaceRemoval?.name}"?`
+        }
+        confirmLabel="Delete"
+        variant="destructive"
+        onConfirm={() => {
+          if (pendingPlaceRemoval) {
+            handleRemovePlaceRow(pendingPlaceRemoval.index, pendingPlaceRemoval.placeId);
+          }
+          setPendingPlaceRemoval(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(blockedPlaceRemoval)}
+        onOpenChange={(open) => !open && setBlockedPlaceRemoval(null)}
+        title="Cannot Delete Location"
+        description={
+          blockedPlaceRemoval
+            ? `"${blockedPlaceRemoval.name}" currently has ${blockedPlaceRemoval.activeDevices} device${blockedPlaceRemoval.activeDevices === 1 ? '' : 's'} assigned. Return the device${blockedPlaceRemoval.activeDevices === 1 ? '' : 's'} first, then try deleting this location.`
+            : ''
+        }
+        confirmLabel="OK"
+        variant="warning"
+        onConfirm={() => setBlockedPlaceRemoval(null)}
       />
 
       <SuccessDialog

@@ -23,6 +23,7 @@ export const API_CONFIG = {
       create: '/api/organizations',
       update: (id: string) => `/api/organizations/${id}`,
       updateStatus: (id: string) => `/api/organizations/${id}/status`,
+      remove: (id: string) => `/api/organizations/${id}`,
     },
     PLACES: {
       list: '/api/places',
@@ -45,6 +46,7 @@ export const API_CONFIG = {
       create: '/api/super-admins',
       update: (id: string) => `/api/super-admins/${id}`,
       updateStatus: (id: string) => `/api/super-admins/${id}/status`,
+      remove: (id: string) => `/api/super-admins/${id}`,
     },
     ADMINS: {
       list: '/api/admins',
@@ -53,6 +55,7 @@ export const API_CONFIG = {
       update: (id: string) => `/api/admins/${id}`,
       updateOrganizations: (id: string) => `/api/admins/${id}/organizations`,
       updateStatus: (id: string) => `/api/admins/${id}/status`,
+      remove: (id: string) => `/api/admins/${id}`,
     },
     USERS: {
       list: '/api/users',
@@ -60,8 +63,22 @@ export const API_CONFIG = {
       create: '/api/users',
       update: (id: string) => `/api/users/${id}`,
       updateStatus: (id: string) => `/api/users/${id}/status`,
+      remove: (id: string) => `/api/users/${id}`,
       resetPassword: (id: string) => `/api/users/${id}/password`,
       access: (id: string) => `/api/users/${id}/access`,
+    },
+    ALERTS: {
+      list: '/api/alerts',
+      summary: '/api/alerts/summary',
+      details: (id: string | number) => `/api/alerts/${id}`,
+      image: (id: string | number) => `/api/alerts/${id}/image`,
+      video: (id: string | number) => `/api/alerts/${id}/video`,
+    },
+    DEVICE_COMMANDS: {
+      create: (deviceId: string | number) => `/api/devices/${deviceId}/commands`,
+      list: (deviceId: string | number) => `/api/devices/${deviceId}/commands`,
+      details: (deviceId: string | number, requestId: string) =>
+        `/api/devices/${deviceId}/commands/${encodeURIComponent(requestId)}`,
     },
   },
 } as const;

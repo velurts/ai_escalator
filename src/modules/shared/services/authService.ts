@@ -17,6 +17,7 @@ interface BackendUserPayload {
   orgId?: number | string | null;
   organizationId?: string;
   org?: { id: number | string; name: string } | null;
+  orgs?: Array<{ id: number | string; name: string; isActive?: boolean }>;
   organizationName?: string;
   emails?: string[];
   mobile?: string | null;
@@ -62,6 +63,15 @@ function mapBackendUser(raw: BackendUserPayload): User {
       raw.organizationName ??
       raw.org?.name ??
       (mappedRole === 'Super Admin' ? 'Platform Global' : ''),
+    ...(Array.isArray(raw.orgs)
+      ? {
+          orgs: raw.orgs.map((o) => ({
+            id: String(o.id),
+            name: o.name,
+            isActive: Boolean(o.isActive ?? true),
+          })),
+        }
+      : {}),
     emails: Array.isArray(raw.emails) ? raw.emails : [],
     mobile: raw.mobile ?? null,
     emailNotificationEnabled: Boolean(raw.emailNotificationEnabled),

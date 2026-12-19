@@ -43,6 +43,7 @@ import {
   useReturnDevice,
   useReturnDevicesBulk,
 } from '@/modules/shared/queries/deviceQueries';
+import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
 import { getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
 import {
   useAllOrganizations,
@@ -79,14 +80,20 @@ type CreateDeviceValues = z.infer<typeof createDeviceSchema>;
 
 export function DeviceManagementView({
   isSuperAdmin,
+  isUserMode = false,
   defaultOpenAdd = false,
   embedded = false,
+  fixedOrgId,
 }: {
   isSuperAdmin: boolean;
+  isUserMode?: boolean;
   defaultOpenAdd?: boolean;
   embedded?: boolean;
+  fixedOrgId?: string;
 }) {
   const navigate = useNavigate();
+  const hasFixedOrg = Boolean(fixedOrgId);
+  const hideOrg = hasFixedOrg || isUserMode;
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
@@ -113,21 +120,34 @@ export function DeviceManagementView({
 
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
-  const { data: orgs = [] } = useAllOrganizations({ status: 'all' });
+  const { data: orgs = [] } = useAllOrganizations({ status: 'all' }, !hideOrg);
   const activeOrgs = orgs.filter((o) => o.status === 'Active');
 
-  const filterOrgQuery = useOrganization(orgFilter !== 'ALL' ? orgFilter : '');
-  const filterPlaces = (filterOrgQuery.data?.places ?? []).filter((p) => p.isActive);
+  const effectiveOrgId = isUserMode
+    ? undefined
+    : hasFixedOrg
+    ? fixedOrgId
+    : orgFilter === 'ALL'
+    ? undefined
+    : orgFilter;
+  const filterOrgQuery = useOrganization(!isUserMode && effectiveOrgId ? effectiveOrgId : '');
+  const { data: userPlaces = [] } = useAllPlaces({ status: 'active' }, isUserMode);
+  const filterPlaces = isUserMode
+    ? userPlaces
+    : (filterOrgQuery.data?.places ?? []).filter((p) => p.isActive);
 
-  const { data, isLoading, isError, error, refetch } = useDevices({
-    page,
-    limit: 10,
-    search: debouncedSearch,
-    status: isSuperAdmin ? statusFilter : 'ASSIGNED',
-    excludeStatus: isSuperAdmin ? 'RETURNED' : undefined,
-    orgId: orgFilter === 'ALL' ? undefined : orgFilter,
-    placeId: placeFilter === 'ALL' ? undefined : placeFilter,
-  });
+  const { data, isLoading, isError, error, refetch } = useDevices(
+    {
+      page,
+      limit: 10,
+      search: debouncedSearch,
+      status: isSuperAdmin ? statusFilter : 'ASSIGNED',
+      excludeStatus: isSuperAdmin ? 'RETURNED' : undefined,
+      orgId: effectiveOrgId,
+      placeId: placeFilter === 'ALL' ? undefined : placeFilter,
+    },
+    isUserMode || !hasFixedOrg || Boolean(effectiveOrgId)
+  );
 
   const createDevice = useCreateDevice();
   const reassignDevice = useReassignDevice();
@@ -294,7 +314,11 @@ export function DeviceManagementView({
   };
 
   const detailsRoute = (id: string) =>
-    isSuperAdmin ? ROUTES.SUPER_ADMIN.CAMERA_DETAILS(id) : ROUTES.ADMIN.CAMERA_DETAILS(id);
+    isUserMode
+      ? ROUTES.USER.CAMERA_DETAILS(id)
+      : isSuperAdmin
+      ? ROUTES.SUPER_ADMIN.CAMERA_DETAILS(id)
+      : ROUTES.ADMIN.CAMERA_DETAILS(id);
 
   const columns: ColumnDef<Device>[] = [
     ...(isSuperAdmin
@@ -324,8 +348,8 @@ export function DeviceManagementView({
       header: 'Device',
       render: (d) => (
         <div className={d.status === 'RETIRED' ? 'opacity-55' : ''}>
-          <p className="font-mono text-xs font-semibold text-slate-900">{d.serialNo}</p>
-          <p className="text-xs text-slate-500">{d.name || 'Unnamed device'}</p>
+          <p className="font-mono text-[15px] font-semibold text-slate-900">{d.serialNo}</p>
+          <p className="text-[13px] text-slate-600">{d.name || 'Unnamed device'}</p>
         </div>
       ),
     },
@@ -334,7 +358,7 @@ export function DeviceManagementView({
       header: 'Status',
       render: (d) => (
         <span
-          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+          className={`inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-medium ${
             DEVICE_STATUS_BADGE_CLASSES[d.status]
           }`}
         >
@@ -342,26 +366,32 @@ export function DeviceManagementView({
         </span>
       ),
     },
-    {
-      key: 'org',
-      header: 'Organization',
-      render: (d) => (
-        <span className={`text-xs text-slate-700 ${d.status === 'RETIRED' ? 'opacity-55' : ''}`}>
-          {d.currentAssignment?.org.name ?? '—'}
-        </span>
-      ),
-    },
+    ...(!isUserMode
+      ? [
+          {
+            key: 'org',
+            header: 'Organization',
+            render: (d: Device) => (
+              <span
+                className={`text-[15px] text-slate-700 ${d.status === 'RETIRED' ? 'opacity-55' : ''}`}
+              >
+                {d.currentAssignment?.org.name ?? '—'}
+              </span>
+            ),
+          } satisfies ColumnDef<Device>,
+        ]
+      : []),
     {
       key: 'place',
       header: 'Location',
       render: (d) =>
         d.currentAssignment ? (
           <div className={d.status === 'RETIRED' ? 'opacity-55' : ''}>
-            <p className="text-xs font-medium text-slate-900">{d.currentAssignment.place.name}</p>
-            <p className="text-[11px] text-slate-500">{d.currentAssignment.place.type}</p>
+            <p className="text-[15px] font-medium text-slate-900">{d.currentAssignment.place.name}</p>
+            <p className="text-[13px] font-semibold text-slate-600">{d.currentAssignment.place.type}</p>
           </div>
         ) : (
-          <span className="text-xs text-slate-400">Unassigned</span>
+          <span className="text-[14px] text-slate-500">Unassigned</span>
         ),
     },
     {
@@ -382,7 +412,7 @@ export function DeviceManagementView({
       key: 'lastSeenAt',
       header: 'Last Seen',
       render: (d) => (
-        <span className="text-xs text-slate-500">
+        <span className="text-[14px] text-slate-600">
           {d.lastSeenAt ? formatRelativeTime(d.lastSeenAt) : 'Never'}
         </span>
       ),
@@ -461,13 +491,17 @@ export function DeviceManagementView({
     <div className="space-y-5">
       {!embedded && (
         <PageHeader
-          title="Device Management"
+          title={isUserMode ? 'Camera View' : 'Device Management'}
           breadcrumbs={[
             {
               label: 'Dashboard',
-              to: isSuperAdmin ? ROUTES.SUPER_ADMIN.DASHBOARD : ROUTES.ADMIN.DASHBOARD,
+              to: isUserMode
+                ? ROUTES.USER.DASHBOARD
+                : isSuperAdmin
+                ? ROUTES.SUPER_ADMIN.DASHBOARD
+                : ROUTES.ADMIN.DASHBOARD,
             },
-            { label: 'Devices' },
+            { label: isUserMode ? 'Camera View' : 'Devices' },
           ]}
           actions={
             isSuperAdmin ? (
@@ -531,18 +565,20 @@ export function DeviceManagementView({
               className="w-36"
             />
           )}
-          <FilterDropdown
-            value={orgFilter}
-            onChange={(v) => {
-              setOrgFilter(v);
-              setPlaceFilter('ALL');
-              setPage(1);
-            }}
-            allLabel="All Organizations"
-            options={orgs.map((o) => ({ label: o.name, value: o.id }))}
-            className="w-44"
-          />
-          {orgFilter !== 'ALL' && (
+          {!hideOrg && (
+            <FilterDropdown
+              value={orgFilter}
+              onChange={(v) => {
+                setOrgFilter(v);
+                setPlaceFilter('ALL');
+                setPage(1);
+              }}
+              allLabel="All Organizations"
+              options={orgs.map((o) => ({ label: o.name, value: o.id }))}
+              className="w-44"
+            />
+          )}
+          {(isUserMode || Boolean(effectiveOrgId)) && (
             <FilterDropdown
               value={placeFilter}
               onChange={(v) => {

@@ -15,8 +15,25 @@ const STATUS_MESSAGES: Record<number, string> = {
 };
 
 export function normalizeApiError(error: unknown, fallbackMessage = 'Unable to complete the request.'): APIError {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    'message' in error &&
+    typeof (error as APIError).code === 'string' &&
+    typeof (error as APIError).message === 'string' &&
+    !('isAxiosError' in error)
+  ) {
+    return error as APIError;
+  }
+
   if (typeof error === 'object' && error !== null && 'isAxiosError' in error) {
-    const axiosErr = error as AxiosError<{ message?: string; code?: string; details?: Record<string, string[]> }>;
+    const axiosErr = error as AxiosError<{
+      message?: string;
+      code?: string;
+      details?: Record<string, string[]>;
+      data?: unknown;
+    }>;
     if (!axiosErr.response) {
       if (axiosErr.code === 'ECONNABORTED') {
         return {
@@ -37,6 +54,9 @@ export function normalizeApiError(error: unknown, fallbackMessage = 'Unable to c
       status,
       message: backendMessage || STATUS_MESSAGES[status] || fallbackMessage,
       details: axiosErr.response.data?.details,
+      ...(axiosErr.response.data?.data !== undefined
+        ? { data: axiosErr.response.data.data }
+        : {}),
     };
   }
 

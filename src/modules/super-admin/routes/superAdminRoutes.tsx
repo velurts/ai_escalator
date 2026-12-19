@@ -20,11 +20,11 @@ const OrganizationDetailsPage = lazy(() =>
     default: m.OrganizationDetailsPage,
   }))
 );
-const PlacesPage = lazy(() =>
-  import('@/modules/shared/pages/places/PlacesPage').then((m) => ({ default: m.PlacesPage }))
-);
 const UsersPage = lazy(() =>
   import('@/modules/shared/pages/users/UsersPage').then((m) => ({ default: m.UsersPage }))
+);
+const AlertsPage = lazy(() =>
+  import('@/modules/shared/pages/alerts/AlertsPage').then((m) => ({ default: m.AlertsPage }))
 );
 const CamerasPage = lazy(() =>
   import('@/modules/shared/pages/cameras/CamerasPage').then((m) => ({ default: m.CamerasPage }))
@@ -32,6 +32,11 @@ const CamerasPage = lazy(() =>
 const ReturnedDevicesPage = lazy(() =>
   import('@/modules/super-admin/pages/devices/ReturnedDevicesPage').then((m) => ({
     default: m.ReturnedDevicesPage,
+  }))
+);
+const DeviceHealthMonitorPage = lazy(() =>
+  import('@/modules/super-admin/pages/devices/DeviceHealthMonitorPage').then((m) => ({
+    default: m.DeviceHealthMonitorPage,
   }))
 );
 const CameraDetailsPage = lazy(() =>
@@ -53,16 +58,20 @@ export const superAdminRoutes = (
         path={ROUTES.SUPER_ADMIN.ORGANIZATION_DETAILS()}
         element={<OrganizationDetailsPage />}
       />
-      <Route path={ROUTES.SUPER_ADMIN.PLACES} element={<PlacesPage />} />
       <Route
         path={ROUTES.SUPER_ADMIN.USERS}
         element={<UsersPage key="sa-users" panelMode="super-admin" />}
+      />
+      <Route
+        path={ROUTES.SUPER_ADMIN.ALERTS}
+        element={<AlertsPage key="sa-alerts" panelMode="super-admin" />}
       />
       <Route
         path={ROUTES.SUPER_ADMIN.CAMERAS}
         element={<CamerasPage key="sa-cameras" panelMode="super-admin" />}
       />
       <Route path={ROUTES.SUPER_ADMIN.RETURNED_DEVICES} element={<ReturnedDevicesPage />} />
+      <Route path={ROUTES.SUPER_ADMIN.DEVICE_HEALTH} element={<DeviceHealthMonitorPage />} />
       <Route path={ROUTES.SUPER_ADMIN.CAMERA_DETAILS()} element={<CameraDetailsPage isAdmin />} />
     </Route>
   </Route>

@@ -19,23 +19,23 @@ export function PageHeader({ title, description, breadcrumbs, actions }: PageHea
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="space-y-1.5">
         {breadcrumbs && breadcrumbs.length > 0 && (
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] font-medium text-slate-600">
             {breadcrumbs.map((crumb, idx) => (
               <React.Fragment key={crumb.label}>
-                {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-slate-400" />}
+                {idx > 0 && <ChevronRight className="h-4 w-4 text-slate-400" />}
                 {crumb.to ? (
                   <Link to={crumb.to} className="hover:text-[#123B32] transition-colors">
                     {crumb.label}
                   </Link>
                 ) : (
-                  <span className="font-medium text-slate-700">{crumb.label}</span>
+                  <span className="font-semibold text-slate-900">{crumb.label}</span>
                 )}
               </React.Fragment>
             ))}
           </nav>
         )}
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
-        {description && <p className="text-sm text-slate-500">{description}</p>}
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[26px]">{title}</h1>
+        {description && <p className="text-sm font-medium text-slate-600">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
     </div>

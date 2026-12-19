@@ -47,8 +47,8 @@ export function ReturnedDevicesPage() {
       header: 'Device',
       render: (d) => (
         <div>
-          <p className="font-mono text-xs font-semibold text-slate-900">{d.serialNo}</p>
-          <p className="text-xs text-slate-500">{d.name || 'Unnamed device'}</p>
+          <p className="font-mono text-[15px] font-semibold text-slate-900">{d.serialNo}</p>
+          <p className="text-[13px] text-slate-600">{d.name || 'Unnamed device'}</p>
         </div>
       ),
     },
@@ -57,7 +57,7 @@ export function ReturnedDevicesPage() {
       header: 'Status',
       render: (d) => (
         <span
-          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+          className={`inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-medium ${
             DEVICE_STATUS_BADGE_CLASSES[d.status]
           }`}
         >
@@ -71,20 +71,20 @@ export function ReturnedDevicesPage() {
       render: (d) =>
         d.lastAssignment ? (
           <div>
-            <p className="text-xs font-medium text-slate-900">{d.lastAssignment.org.name}</p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[15px] font-medium text-slate-900">{d.lastAssignment.org.name}</p>
+            <p className="text-[13px] font-medium text-slate-600">
               {d.lastAssignment.place.name} ({d.lastAssignment.place.type})
             </p>
           </div>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-[14px] text-slate-500">—</span>
         ),
     },
     {
       key: 'returnReason',
       header: 'Return Reason',
       render: (d) => (
-        <span className="text-xs text-slate-600 line-clamp-2 max-w-[240px]">
+        <span className="text-[14px] text-slate-600 line-clamp-2 max-w-[240px]">
           {d.lastAssignment?.returnReason || '—'}
         </span>
       ),
@@ -95,13 +95,13 @@ export function ReturnedDevicesPage() {
       render: (d) =>
         d.lastAssignment?.returnedAt ? (
           <span
-            className="text-xs text-slate-500"
+            className="text-[14px] text-slate-600"
             title={formatDateTime(d.lastAssignment.returnedAt)}
           >
             {formatRelativeTime(d.lastAssignment.returnedAt)}
           </span>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-[14px] text-slate-500">—</span>
         ),
     },
     {

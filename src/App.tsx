@@ -20,6 +20,9 @@ import {
   setSession,
 } from '@/redux/slices/authSlice';
 
+let initialSessionPromise: Promise<Awaited<ReturnType<typeof authService.getCurrentUser>>> | null =
+  null;
+
 function AppBootstrapper() {
   const bootstrapping = useAppSelector((s) => s.auth.bootstrapping);
 
@@ -35,7 +38,10 @@ function AppBootstrapper() {
     let active = true;
     const bootstrapSession = async () => {
       try {
-        const user = await authService.getCurrentUser();
+        if (!initialSessionPromise) {
+          initialSessionPromise = authService.getCurrentUser();
+        }
+        const user = await initialSessionPromise;
         if (!active) return;
         store.dispatch(setSession({ user, token: 'cookie-session' }));
       } catch (err) {
@@ -46,6 +52,7 @@ function AppBootstrapper() {
           store.dispatch(setAuthError(normalized.message));
         }
       } finally {
+        initialSessionPromise = null;
         if (active) {
           store.dispatch(setBootstrapping(false));
         }

@@ -19,7 +19,7 @@ export function OrganizationDetailsPage() {
   const navigate = useNavigate();
   const currentUser = useAppSelector((s) => s.auth.user);
   const isSuperAdmin = currentUser?.role === 'Super Admin';
-  const orgsRoute = isSuperAdmin ? ROUTES.SUPER_ADMIN.ORGANIZATIONS : ROUTES.ADMIN.ORGANIZATIONS;
+  const orgsRoute = isSuperAdmin ? ROUTES.SUPER_ADMIN.ORGANIZATIONS : ROUTES.ADMIN.DASHBOARD;
   const dashboardRoute = isSuperAdmin ? ROUTES.SUPER_ADMIN.DASHBOARD : ROUTES.ADMIN.DASHBOARD;
 
   const { data: org, isLoading, isError, error, refetch } = useOrganization(id);
@@ -58,24 +58,31 @@ export function OrganizationDetailsPage() {
       <PageHeader
         title={org.name}
         description={`Organization ID: ${org.id} • Created ${formatDate(org.createdAt)}`}
-        breadcrumbs={[
-          { label: 'Dashboard', to: dashboardRoute },
-          { label: 'Organizations', to: orgsRoute },
-          { label: org.name },
-        ]}
+        breadcrumbs={
+          isSuperAdmin
+            ? [
+                { label: 'Dashboard', to: dashboardRoute },
+                { label: 'Organizations', to: orgsRoute },
+                { label: org.name },
+              ]
+            : [
+                { label: 'Dashboard', to: dashboardRoute },
+                { label: org.name },
+              ]
+        }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {isSuperAdmin && (
+          isSuperAdmin ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" onClick={() => navigate(ROUTES.SUPER_ADMIN.CAMERAS)}>
                 <ExternalLink className="h-4 w-4" />
                 Manage Devices
               </Button>
-            )}
-            <Button variant="outline" onClick={() => navigate(orgsRoute)}>
-              <ArrowLeft className="h-4 w-4" />
-              Back to Organizations
-            </Button>
-          </div>
+              <Button variant="outline" onClick={() => navigate(orgsRoute)}>
+                <ArrowLeft className="h-4 w-4" />
+                Back to Organizations
+              </Button>
+            </div>
+          ) : undefined
         }
       />
 
@@ -142,11 +149,11 @@ export function OrganizationDetailsPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-slate-900">{place.name}</p>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">
                         {place.type}
                       </span>
                       {place.underMaintenance && (
-                        <span className="rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                        <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-800">
                           Maintenance
                           {place.maintenanceSince
                             ? ` since ${formatDateTime(place.maintenanceSince)}`

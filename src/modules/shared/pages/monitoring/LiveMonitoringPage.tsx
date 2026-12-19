@@ -1,6 +1,6 @@
-// Awaits backend live monitoring & stream relay module.
-import { ComingSoon } from '@/modules/shared/components/common/ComingSoon';
+import { AdminLiveMonitoringView } from '@/modules/admin/pages/cameras/AdminLiveMonitoringView';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
+import { ROUTES } from '@/config/routes';
 import type { EquipmentTypeFilter } from '@/modules/shared/types';
 
 interface LiveMonitoringPageProps {
@@ -11,16 +11,31 @@ interface LiveMonitoringPageProps {
 }
 
 export function LiveMonitoringPage({
+  defaultEquipmentType = 'ALL',
   embedded = false,
 }: LiveMonitoringPageProps) {
   if (embedded) {
-    return <ComingSoon title="Live Monitoring" />;
+    return (
+      <AdminLiveMonitoringView
+        panelMode="user"
+        defaultEquipmentType={defaultEquipmentType}
+      />
+    );
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Live Monitoring" />
-      <ComingSoon title="Live Monitoring" />
+    <div className="space-y-5">
+      <PageHeader
+        title="Live Monitoring"
+        breadcrumbs={[
+          { label: 'Dashboard', to: ROUTES.USER.DASHBOARD },
+          { label: 'Live Monitoring' },
+        ]}
+      />
+      <AdminLiveMonitoringView
+        panelMode="user"
+        defaultEquipmentType={defaultEquipmentType}
+      />
     </div>
   );
 }

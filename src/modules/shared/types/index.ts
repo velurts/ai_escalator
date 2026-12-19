@@ -31,6 +31,7 @@ export interface APIError {
   message: string;
   status?: number;
   details?: Record<string, string[]>;
+  data?: unknown;
 }
 
 export interface OrganizationPlace {
@@ -147,6 +148,7 @@ export interface DeviceListParams {
   excludeStatus?: string;
   orgId?: number | string;
   placeId?: number | string;
+  placeType?: EquipmentType | 'ALL' | string;
 }
 
 export interface BulkReturnDevicesResponse {
@@ -158,8 +160,13 @@ export interface SuperAdmin {
   id: string;
   name: string;
   username: string;
+  password?: string;
   role: string;
   orgId: string | null;
+  emails?: string[];
+  mobile?: string | null;
+  emailNotificationEnabled?: boolean;
+  smsNotificationEnabled?: boolean;
   isActive: boolean;
   status: EntityStatus;
   lastLoginAt: string | null;
@@ -177,6 +184,7 @@ export interface AdminAccount {
   id: string;
   name: string;
   username: string;
+  password?: string;
   role: string;
   orgId: string | null;
   emails: string[];
@@ -217,6 +225,7 @@ export interface User {
   organizationId: string;
   organizationName?: string;
   org?: UserOrganization | null;
+  orgs?: AdminOrganizationSummary[];
   accessType?: UserAccessType;
   accessPlaces?: UserAccessPlace[];
   accessDevices?: UserAccessDevice[];
@@ -317,4 +326,105 @@ export interface ListQueryParams {
   search?: string;
   organizationId?: string;
   status?: string;
+}
+
+export type AlertType =
+  | 'RUNNING_EMPTY'
+  | 'PERSON_WAITING_IDLE'
+  | 'ESCALATOR_USED_AS_STAIRS'
+  | 'WALKING_DURING_MAINTENANCE'
+  | 'LIFT_EMERGENCY'
+  | 'MAINTENANCE_DETECTED'
+  | 'OTHER';
+
+export type AlertSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+
+export interface Alert {
+  id: string;
+  eventId: string;
+  scenario: number;
+  operatingMode: string | null;
+  type: AlertType;
+  severity: AlertSeverity;
+  title: string | null;
+  description: string | null;
+  occurredAt: string;
+  receivedAt: string;
+  notifiedAt: string | null;
+  acknowledgedAt: string | null;
+  org: { id: string; name: string } | null;
+  place: { id: string; name: string; type: EquipmentType } | null;
+  device: { id: string; serialNo: string; name: string | null } | null;
+  hasImage: boolean;
+  hasVideo: boolean;
+  rawPayload?: Record<string, unknown> | null;
+}
+
+export interface AlertSummary {
+  total: number;
+  bySeverity: Record<AlertSeverity, number>;
+  byType: Record<AlertType, number>;
+  last24h: {
+    total: number;
+    critical: number;
+  };
+  topPlaces: Array<{
+    id: string;
+    name: string | null;
+    type: EquipmentType | null;
+    count: number;
+  }>;
+}
+
+export interface AlertListParams {
+  page?: number;
+  limit?: number;
+  orgId?: string;
+  placeId?: string;
+  deviceId?: string;
+  type?: AlertType | '';
+  severity?: AlertSeverity | '';
+  from?: string;
+  to?: string;
+}
+
+export interface AlertSummaryParams {
+  orgId?: string;
+  from?: string;
+  to?: string;
+}
+
+export type CommandType = 'DEVICE_STATUS' | 'CAMERA_TEMP_URL';
+
+export type CommandStatus =
+  | 'PENDING'
+  | 'RECEIVED'
+  | 'ACCEPTED'
+  | 'PROCESSING'
+  | 'SUCCESS'
+  | 'REJECTED'
+  | 'FAILED'
+  | 'EXPIRED'
+  | 'TIMEOUT';
+
+export interface DeviceCommand {
+  id: string;
+  requestId: string;
+  deviceId: string;
+  command: CommandType;
+  status: CommandStatus;
+  step: string | null;
+  errorCode: string | null;
+  result?: Record<string, unknown> | null;
+  requestedAt: string;
+  respondedAt: string | null;
+  completedAt: string | null;
+  deadlineAt: string | null;
+}
+
+export interface DeviceCommandListParams {
+  page?: number;
+  limit?: number;
+  command?: CommandType | '';
+  status?: CommandStatus | '';
 }

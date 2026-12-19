@@ -9,7 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { ComingSoon } from '@/modules/shared/components/common/ComingSoon';
+import { AlertDashboardSection } from '@/modules/shared/components/alerts/AlertDashboardSection';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
@@ -119,7 +119,7 @@ export function SuperAdminDashboardPage() {
           value={totalPlaces}
           icon={<MapPin className="h-5 w-5" />}
           accentColor="accent"
-          onClick={() => navigate(ROUTES.SUPER_ADMIN.PLACES)}
+          onClick={() => navigate(ROUTES.SUPER_ADMIN.ORGANIZATIONS)}
         />
         <StatCard
           title="Total Admins"
@@ -165,8 +165,7 @@ export function SuperAdminDashboardPage() {
         />
       </div>
 
-      {/* Awaits backend live monitoring and telemetry module */}
-      <ComingSoon title="Live Camera Health & Telemetry" />
+      <AlertDashboardSection panelMode="super-admin" />
     </div>
   );
 }

@@ -18,6 +18,7 @@ interface BackendAdmin {
   id: number | string;
   name: string;
   username: string;
+  password?: string;
   role?: string;
   orgId?: number | string | null;
   emails?: string[];
@@ -103,6 +104,7 @@ function mapBackendAdmin(raw: BackendAdmin): AdminAccount {
     id: String(raw.id),
     name: raw.name,
     username: raw.username,
+    password: raw.password,
     role: raw.role ?? 'ADMIN',
     orgId: raw.orgId !== null && raw.orgId !== undefined ? String(raw.orgId) : null,
     emails: Array.isArray(raw.emails) ? raw.emails : [],
@@ -246,5 +248,12 @@ export const adminService = {
       { isActive: Boolean(payload.isActive) }
     );
     return mapBackendAdmin(res.data.data);
+  },
+
+  async deleteAdmin(id: string): Promise<{ id: string }> {
+    const res = await apiClient.delete<APIResponse<{ id: number | string }>>(
+      API_CONFIG.endpoints.ADMINS.remove(id)
+    );
+    return { id: String(res.data.data?.id ?? id) };
   },
 };

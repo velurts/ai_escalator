@@ -67,8 +67,8 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-tight text-white">AI Escalator</p>
-              <p className="truncate text-[11px] font-medium text-emerald-200/80">{panelLabel}</p>
+              <p className="truncate text-[15px] font-bold tracking-tight text-white">AI Escalator</p>
+              <p className="truncate text-xs font-semibold text-emerald-200">{panelLabel}</p>
             </div>
           )}
         </div>
@@ -94,7 +94,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
                 onClick={() => dispatch(setMobileMenuOpen(false))}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 rounded-[8px] px-3 py-2 text-xs font-medium transition-colors',
+                    'flex items-center gap-3 rounded-[8px] px-3 py-2.5 text-sm font-semibold transition-colors',
                     isActive
                       ? 'bg-[#16A36A] text-white shadow-xs'
                       : 'text-slate-200/90 hover:bg-white/10 hover:text-white',
@@ -124,7 +124,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
                   }
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-xs font-medium transition-colors cursor-pointer',
+                  'flex w-full items-center justify-between rounded-[8px] px-3 py-2.5 text-sm font-semibold transition-colors cursor-pointer',
                   isGroupActive
                     ? 'bg-[#1A5246] text-white'
                     : 'text-slate-200/90 hover:bg-white/10 hover:text-white',
@@ -154,7 +154,7 @@ export function AppSidebar({ items, panelLabel }: AppSidebarProps) {
                       onClick={() => dispatch(setMobileMenuOpen(false))}
                       className={({ isActive }) =>
                         cn(
-                          'block rounded-[6px] px-2.5 py-1.5 text-xs transition-colors',
+                          'block rounded-[6px] px-2.5 py-2 text-[13px] transition-colors',
                           isActive
                             ? 'bg-[#16A36A] font-semibold text-white'
                             : 'text-slate-300 hover:bg-white/10 hover:text-white'

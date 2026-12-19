@@ -117,7 +117,7 @@ export function UserAccessFields({
                               />
                               <span className="font-medium">{place.name}</span>
                             </span>
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700">
                               {place.type}
                             </span>
                           </label>
@@ -150,7 +150,7 @@ export function UserAccessFields({
                         const placeSelected = selectedPlaceIds.includes(place.id);
                         return (
                           <div key={place.id} className="space-y-1">
-                            <p className="text-[11px] font-semibold text-slate-600">
+                            <p className="text-xs font-bold text-slate-700">
                               {place.name}
                               {placeSelected && (
                                 <span className="ml-1.5 font-normal text-[#123B32]">
@@ -180,7 +180,7 @@ export function UserAccessFields({
                                       />
                                       <span>{dev.name || dev.serialNo}</span>
                                     </span>
-                                    <span className="font-mono text-[10px] text-slate-400">
+                                    <span className="font-mono text-xs text-slate-600">
                                       {dev.serialNo}
                                     </span>
                                   </label>

@@ -10,6 +10,7 @@ import {
   Plus,
   Power,
   SlidersHorizontal,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -47,6 +48,7 @@ import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
 import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
 import {
   useCreateUser,
+  useDeleteUser,
   useResetUserPassword,
   useUpdateUser,
   useUpdateUserAccess,
@@ -150,12 +152,17 @@ const emptyNotificationDraft: NotificationDraft = {
 export function UsersPage({
   panelMode = 'super-admin',
   defaultOpenAdd = false,
+  fixedOrgId,
 }: {
   panelMode?: 'super-admin' | 'admin';
   defaultOpenAdd?: boolean;
+  fixedOrgId?: string;
 }) {
   const currentUser = useAppSelector((s) => s.auth.user);
   const isSuperAdminPanel = panelMode === 'super-admin';
+  const hasFixedOrg = Boolean(fixedOrgId);
+  const fixedOrgLabel =
+    currentUser?.orgs?.find((o) => o.id === fixedOrgId)?.name ?? fixedOrgId ?? '';
 
   const [userTab, setUserTab] = useState<'super-admins' | 'admins' | 'org-users'>(
     isSuperAdminPanel ? 'super-admins' : 'org-users'
@@ -188,22 +195,28 @@ export function UsersPage({
   const [accessError, setAccessError] = useState('');
 
   const [togglingUser, setTogglingUser] = useState<User | null>(null);
+  const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [resetPasswordUser, setResetPasswordUser] = useState<User | null>(null);
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [showConfirmResetPassword, setShowConfirmResetPassword] = useState(false);
   const [successInfo, setSuccessInfo] = useState<{ title: string; message: string } | null>(null);
 
   // Backend scopes GET /api/organizations to assigned orgs for ADMIN
-  const { data: orgs = [] } = useAllOrganizations({ status: 'all' });
+  const { data: orgs = [] } = useAllOrganizations({ status: 'all' }, !hasFixedOrg);
   const activeOrgs = orgs.filter((o) => o.status === 'Active');
 
-  const { data, isLoading, isError, error, refetch } = useUsers({
-    page,
-    limit: 10,
-    search: debouncedSearch,
-    orgId: orgFilter === 'ALL' ? undefined : orgFilter,
-    status: statusFilter === 'ALL' ? 'all' : statusFilter.toLowerCase(),
-  });
+  const effectiveOrgId = hasFixedOrg ? fixedOrgId : orgFilter === 'ALL' ? undefined : orgFilter;
+
+  const { data, isLoading, isError, error, refetch } = useUsers(
+    {
+      page,
+      limit: 10,
+      search: debouncedSearch,
+      orgId: effectiveOrgId,
+      status: statusFilter === 'ALL' ? 'all' : statusFilter.toLowerCase(),
+    },
+    !hasFixedOrg || Boolean(effectiveOrgId)
+  );
 
   const editingUserQuery = useUser(editingUserId);
 
@@ -225,6 +238,7 @@ export function UsersPage({
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const updateUserStatus = useUpdateUserStatus();
+  const deleteUser = useDeleteUser();
   const resetUserPassword = useResetUserPassword();
   const updateUserAccess = useUpdateUserAccess();
 
@@ -234,7 +248,7 @@ export function UsersPage({
       name: '',
       username: '',
       password: '',
-      orgId: activeOrgs[0]?.id ?? '',
+      orgId: fixedOrgId || (activeOrgs[0]?.id ?? ''),
     },
   });
 
@@ -371,7 +385,7 @@ export function UsersPage({
       name: '',
       username: '',
       password: '',
-      orgId: activeOrgs[0]?.id ?? '',
+      orgId: fixedOrgId || (activeOrgs[0]?.id ?? ''),
     });
     setCreateOpen(true);
   };
@@ -750,7 +764,7 @@ export function UsersPage({
             />
           </div>
           {draft.emailSwitchError && (
-            <p className="text-[11px] text-red-600 animate-card-enter">{draft.emailSwitchError}</p>
+            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.emailSwitchError}</p>
           )}
         </div>
 
@@ -770,7 +784,7 @@ export function UsersPage({
             />
           </div>
           {draft.smsSwitchError && (
-            <p className="text-[11px] text-red-600 animate-card-enter">{draft.smsSwitchError}</p>
+            <p className="text-xs font-medium text-red-700 animate-card-enter">{draft.smsSwitchError}</p>
           )}
         </div>
       </div>
@@ -779,15 +793,17 @@ export function UsersPage({
 
   const columns: ColumnDef<User>[] = [
     {
-      key: 'name',
-      header: 'User',
+      key: 'username',
+      header: 'Username',
       render: (u) => (
-        <div className="flex items-center gap-2.5">
-          <div>
-            <p className="font-semibold text-slate-900">{u.name ?? u.fullName}</p>
-            <p className="text-xs text-slate-500">@{u.username}</p>
-          </div>
-        </div>
+        <span className="font-semibold text-slate-900">{u.username}</span>
+      ),
+    },
+    {
+      key: 'password',
+      header: 'Password',
+      render: (u) => (
+        <span className="font-mono text-[15px] text-slate-800">{u.password || '—'}</span>
       ),
     },
     {
@@ -795,11 +811,11 @@ export function UsersPage({
       header: 'Organization',
       render: (u) => (
         <div className="flex items-center gap-1.5">
-          <span className="text-xs text-slate-700">
+          <span className="text-[15px] text-slate-800">
             {u.org?.name ?? u.organizationName ?? '—'}
           </span>
           {u.org && !u.org.isActive && (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[13px] font-semibold text-slate-700">
               Inactive
             </span>
           )}
@@ -812,7 +828,7 @@ export function UsersPage({
       render: (u) => {
         if (u.accessType === 'ALL') {
           return (
-            <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-[#123B32]">
+            <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[13px] font-medium text-[#123B32]">
               All Locations &amp; Devices
             </span>
           );
@@ -823,7 +839,7 @@ export function UsersPage({
 
         if (places.length === 0 && devices.length === 0) {
           return (
-            <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+            <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[13px] font-semibold text-amber-800">
               No access assigned
             </span>
           );
@@ -834,7 +850,7 @@ export function UsersPage({
             {places.map((place) => (
               <span
                 key={`p-${place.id}`}
-                className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-[#123B32]"
+                className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[13px] font-semibold text-[#123B32]"
               >
                 {place.name} · All devices
               </span>
@@ -842,7 +858,7 @@ export function UsersPage({
             {devices.map((dev) => (
               <span
                 key={`d-${dev.id}`}
-                className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                className="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[13px] font-semibold text-slate-800"
               >
                 {dev.place ? `${dev.place.name} · ` : ''}
                 {dev.name || dev.serialNo}
@@ -897,7 +913,7 @@ export function UsersPage({
       key: 'lastLoginAt',
       header: 'Last Login',
       render: (u) => (
-        <span className="text-xs text-slate-500">
+        <span className="text-[14px] text-slate-600">
           {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Never'}
         </span>
       ),
@@ -905,7 +921,7 @@ export function UsersPage({
     {
       key: 'createdAt',
       header: 'Created',
-      render: (u) => <span className="text-xs text-slate-500">{formatDate(u.createdAt)}</span>,
+      render: (u) => <span className="text-[14px] text-slate-600">{formatDate(u.createdAt)}</span>,
     },
     {
       key: 'actions',
@@ -940,6 +956,17 @@ export function UsersPage({
             >
               <Power className="h-4 w-4" />
             </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-red-600 hover:bg-red-50 hover:text-red-700 disabled:text-slate-300"
+              title={isSelf ? 'Cannot delete your own account' : 'Delete user'}
+              aria-label={`Delete ${u.name ?? u.fullName}`}
+              disabled={deleteUser.isPending || isSelf}
+              onClick={() => setDeletingUser(u)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
           </div>
         );
       },
@@ -959,16 +986,18 @@ export function UsersPage({
           className="w-full sm:max-w-sm"
         />
         <div className="flex flex-wrap items-center gap-2">
-          <FilterDropdown
-            value={orgFilter}
-            onChange={(v) => {
-              setOrgFilter(v);
-              setPage(1);
-            }}
-            allLabel="All Organizations"
-            options={orgs.map((o) => ({ label: o.name, value: o.id }))}
-            className="w-44"
-          />
+          {!hasFixedOrg && (
+            <FilterDropdown
+              value={orgFilter}
+              onChange={(v) => {
+                setOrgFilter(v);
+                setPage(1);
+              }}
+              allLabel="All Organizations"
+              options={orgs.map((o) => ({ label: o.name, value: o.id }))}
+              className="w-44"
+            />
+          )}
           <FilterDropdown
             value={statusFilter}
             onChange={(v) => {
@@ -1115,18 +1144,22 @@ export function UsersPage({
 
             <div className="space-y-2">
               <Label>Organization</Label>
-              <Select
-                options={[
-                  { label: 'Select organization', value: '' },
-                  ...activeOrgs.map((o) => ({ label: o.name, value: o.id })),
-                ]}
-                {...createForm.register('orgId', {
-                  onChange: () => {
-                    setCreatePlaceIds([]);
-                    setCreateDeviceIds([]);
-                  },
-                })}
-              />
+              {hasFixedOrg ? (
+                <Input value={fixedOrgLabel} readOnly disabled className="bg-slate-50" />
+              ) : (
+                <Select
+                  options={[
+                    { label: 'Select organization', value: '' },
+                    ...activeOrgs.map((o) => ({ label: o.name, value: o.id })),
+                  ]}
+                  {...createForm.register('orgId', {
+                    onChange: () => {
+                      setCreatePlaceIds([]);
+                      setCreateDeviceIds([]);
+                    },
+                  })}
+                />
+              )}
               {createForm.formState.errors.orgId && (
                 <p className="!mt-1 text-xs text-red-600">
                   {createForm.formState.errors.orgId.message}
@@ -1474,6 +1507,31 @@ export function UsersPage({
         variant="warning"
         isLoading={updateUserStatus.isPending}
         onConfirm={confirmToggleStatus}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingUser)}
+        onOpenChange={(open) => !open && setDeletingUser(null)}
+        title="Delete User"
+        description={`Permanently delete "${deletingUser?.name ?? deletingUser?.fullName}" (@${deletingUser?.username})? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="destructive"
+        isLoading={deleteUser.isPending}
+        onConfirm={async () => {
+          if (!deletingUser || deleteUser.isPending) return;
+          try {
+            await deleteUser.mutateAsync(deletingUser.id);
+            const name = deletingUser.name ?? deletingUser.fullName;
+            setDeletingUser(null);
+            setSuccessInfo({
+              title: 'User Deleted',
+              message: `"${name}" has been deleted permanently.`,
+            });
+          } catch (err) {
+            setDeletingUser(null);
+            toast.error(getUserErrorMessage(err, 'Unable to delete user.'));
+          }
+        }}
       />
 
       <SuccessDialog

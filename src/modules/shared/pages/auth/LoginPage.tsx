@@ -52,12 +52,16 @@ export function LoginPage() {
     toast.success(`Welcome back, ${session.user.fullName}`);
 
     const role = session.user.role;
-    const target =
-      role === 'Super Admin'
-        ? ROUTES.SUPER_ADMIN.ORGANIZATIONS
-        : role === 'Admin'
-          ? ROUTES.ADMIN.USERS
-          : ROUTES.USER.DASHBOARD;
+    let target: string = ROUTES.USER.DASHBOARD;
+    if (role === 'Super Admin') {
+      target = ROUTES.SUPER_ADMIN.ORGANIZATIONS;
+    } else if (role === 'Admin') {
+      const orgs = session.user.orgs ?? [];
+      target =
+        orgs.length === 1
+          ? ROUTES.ADMIN.DASHBOARD
+          : ROUTES.ADMIN.SELECT_ORGANIZATION;
+    }
 
     navigate(target, { replace: true });
   };
@@ -82,20 +86,20 @@ export function LoginPage() {
     'h-12 w-full rounded-xl border border-emerald-200/80 bg-white pl-11 pr-11 text-sm text-[#0E2F28] placeholder:text-slate-400 shadow-xs outline-none transition focus:border-[#16A36A] focus:ring-2 focus:ring-[#16A36A]/20';
 
   return (
-    <div className="fixed inset-0 z-50 overflow-auto bg-gradient-to-br from-[#081F1A] via-[#0F352C] to-[#134639]">
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-gradient-to-br from-[#081F1A] via-[#0F352C] to-[#134639]">
       {/* Architectural grid + emerald glow backdrop */}
       <div
-        className="pointer-events-none fixed inset-0 opacity-20"
+        className="pointer-events-none absolute inset-0 opacity-20"
         style={{
           backgroundImage:
             'linear-gradient(to right, rgba(167, 243, 208, 0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(167, 243, 208, 0.14) 1px, transparent 1px)',
           backgroundSize: '48px 48px',
         }}
       />
-      <div className="pointer-events-none fixed -left-24 -top-24 h-96 w-96 rounded-full bg-[#16A36A]/25 blur-3xl" />
-      <div className="pointer-events-none fixed bottom-0 left-1/3 h-80 w-80 rounded-full bg-emerald-400/15 blur-3xl" />
+      <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-[#16A36A]/25 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-emerald-400/15 blur-3xl" />
 
-      <div className="relative mx-auto flex min-h-full w-full max-w-[1360px] flex-col justify-between gap-10 p-6 md:p-10 lg:flex-row lg:items-stretch">
+      <div className="relative mx-auto flex min-h-screen w-full max-w-[1360px] flex-col justify-between gap-10 p-6 md:p-10 lg:flex-row lg:items-stretch">
         {/* Left: Brand & Editorial Headline */}
         <div className="flex flex-1 flex-col justify-between lg:py-3">
           <div className="flex items-center gap-3">

@@ -1,8 +1,10 @@
 import { ArrowLeft } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
-import { ComingSoon } from '@/modules/shared/components/common/ComingSoon';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
+import { DeviceCommandsSection } from '@/modules/shared/components/devices/DeviceCommandsSection';
+import { DeviceStatusResult } from '@/modules/shared/components/devices/DeviceStatusResult';
+import { LiveStreamCard } from '@/modules/shared/components/devices/LiveStreamCard';
 import { LoadingSkeleton } from '@/modules/shared/components/common/LoadingSkeleton';
 import { PageHeader } from '@/modules/shared/components/common/PageHeader';
 import { StatusBadge } from '@/modules/shared/components/common/StatusBadge';
@@ -34,20 +36,13 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
     ? ROUTES.ADMIN.CAMERAS
     : ROUTES.USER.CAMERAS;
 
-  const useRealDeviceDetails = isSuperAdmin || isOrgAdmin;
-
   const {
     data: device,
     isLoading: deviceLoading,
     isError: deviceError,
     error: deviceErrorObj,
     refetch: refetchDevice,
-  } = useDevice(id, useRealDeviceDetails);
-
-  if (!useRealDeviceDetails) {
-    // Awaits user camera details, stream, and faults backend module.
-    return <ComingSoon title="Camera Details" />;
-  }
+  } = useDevice(id, Boolean(id));
 
   if (deviceLoading) return <LoadingSkeleton rows={6} />;
   if (deviceError || !device) {
@@ -133,25 +128,30 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
         )}
       </div>
 
+      <LiveStreamCard
+        streamUrl={device.streamUrl}
+        deviceLabel={device.name || device.serialNo}
+      />
+
+      {!isSuperAdmin && device.lastHealth && Object.keys(device.lastHealth).length > 0 && (
+        <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">Device Health</h3>
+          <DeviceStatusResult result={device.lastHealth} />
+        </div>
+      )}
+
       {isSuperAdmin && (
         <>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-1.5">
-              <h3 className="text-sm font-semibold text-slate-900">Stream URL</h3>
-              <p className="font-mono text-xs text-slate-700 break-all">
-                {device.streamUrl || 'No stream URL configured'}
-              </p>
-            </div>
-            <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-1.5">
-              <h3 className="text-sm font-semibold text-slate-900">Latest Health Data</h3>
-              {device.lastHealth ? (
-                <pre className="max-h-40 overflow-auto rounded bg-slate-50 p-2 text-[11px] text-slate-700">
-                  {JSON.stringify(device.lastHealth, null, 2)}
-                </pre>
-              ) : (
-                <p className="text-xs text-slate-500">No health data recorded yet.</p>
-              )}
-            </div>
+          <DeviceCommandsSection device={device} />
+          <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-1.5">
+            <h3 className="text-sm font-semibold text-slate-900">Latest Health Data</h3>
+            {device.lastHealth ? (
+              <pre className="max-h-40 overflow-auto rounded bg-slate-50 p-3 text-xs text-slate-800">
+                {JSON.stringify(device.lastHealth, null, 2)}
+              </pre>
+            ) : (
+              <p className="text-xs text-slate-500">No health data recorded yet.</p>
+            )}
           </div>
 
           <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-3">

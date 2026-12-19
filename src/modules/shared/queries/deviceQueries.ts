@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deviceService } from '@/modules/shared/services/deviceService';
 import type {
   CreateDevicePayload,
@@ -14,11 +14,27 @@ export const deviceKeys = {
   detail: (id: string) => ['devices', 'detail', id] as const,
 };
 
-export function useDevices(params?: DeviceListParams, enabled = true) {
+interface UseDevicesOptions {
+  refetchInterval?: number | false;
+  keepPrevious?: boolean;
+}
+
+export function useDevices(
+  params?: DeviceListParams,
+  enabled = true,
+  options?: UseDevicesOptions
+) {
   return useQuery({
     queryKey: deviceKeys.list(params),
     queryFn: () => deviceService.getDevices(params),
     enabled,
+    ...(options?.keepPrevious ? { placeholderData: keepPreviousData } : {}),
+    ...(options?.refetchInterval !== undefined
+      ? {
+          refetchInterval: options.refetchInterval,
+          refetchIntervalInBackground: false,
+        }
+      : {}),
   });
 }
 

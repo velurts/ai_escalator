@@ -312,4 +312,11 @@ export const organizationService = {
     );
     return mapBackendOrganization(res.data.data);
   },
+
+  async remove(id: string): Promise<{ id: string }> {
+    const res = await apiClient.delete<APIResponse<{ id: number | string }>>(
+      API_CONFIG.endpoints.ORGANIZATIONS.remove(id)
+    );
+    return { id: String(res.data.data?.id ?? id) };
+  },
 };

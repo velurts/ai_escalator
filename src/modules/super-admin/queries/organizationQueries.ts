@@ -67,6 +67,20 @@ export function useUpdateOrganization() {
   });
 }
 
+export function useDeleteOrganization() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => organizationService.remove(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: organizationKeys.all });
+      qc.invalidateQueries({ queryKey: ['places'] });
+      qc.invalidateQueries({ queryKey: ['admins'] });
+      qc.invalidateQueries({ queryKey: ['users'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
 export function useUpdateOrganizationStatus() {
   const qc = useQueryClient();
   return useMutation({
