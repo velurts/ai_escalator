@@ -236,7 +236,7 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
             }
           }}
           className={cn(
-            'flex h-10 w-full items-center justify-between gap-2 rounded-[8px] border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150',
+            'flex h-11 w-full items-center justify-between gap-2 rounded-[8px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-[15px] font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150',
             'hover:border-slate-400 hover:bg-slate-50/60',
             'focus-visible:outline-none focus-visible:border-[#123B32] focus-visible:ring-2 focus-visible:ring-[#123B32]/20',
             open && 'border-[#123B32] ring-2 ring-[#123B32]/15',
@@ -249,7 +249,7 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
           </span>
           <ChevronDown
             className={cn(
-              'h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150',
+              'h-4 w-4 shrink-0 text-slate-500 transition-transform duration-150',
               open && 'rotate-180 text-[#123B32]'
             )}
           />
@@ -278,7 +278,7 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
               )}
             >
               {allOptions.length === 0 ? (
-                <div className="px-3 py-2 text-xs text-slate-400">No options available</div>
+                <div className="px-3 py-2 text-[14px] text-slate-600">No options available</div>
               ) : (
                 allOptions.map((opt, idx) => {
                   const isSelected = opt.value === selectedValue;
@@ -292,7 +292,7 @@ export const Select = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
                       onMouseEnter={() => setHighlightedIndex(idx)}
                       onClick={() => handleSelectOption(opt)}
                       className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left text-sm transition-colors',
+                        'flex w-full items-center justify-between gap-2 rounded-[7px] px-3 py-2.5 text-left text-[15px] transition-colors',
                         isSelected
                           ? 'bg-[#123B32]/10 font-semibold text-[#123B32]'
                           : isHighlighted

@@ -244,6 +244,26 @@ export const userService = {
     return userService.getUsers(params);
   },
 
+  async getAllUsersByOrg(orgId: string | number): Promise<User[]> {
+    const items: User[] = [];
+    let page = 1;
+    let totalPages = 1;
+
+    do {
+      const response = await userService.getUsers({
+        page,
+        limit: 100,
+        orgId,
+        status: 'all',
+      });
+      items.push(...response.items);
+      totalPages = response.totalPages;
+      page += 1;
+    } while (page <= totalPages);
+
+    return items;
+  },
+
   async getUserById(id: string): Promise<UserDetailsResponse> {
     const res = await apiClient.get<APIResponse<BackendUser>>(
       API_CONFIG.endpoints.USERS.details(id)

@@ -39,43 +39,45 @@ export function NotificationSettingsFields({
   };
 
   return (
-    <div className="space-y-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-      <div className="space-y-0.5">
-        <p className="text-xs font-semibold text-slate-800">Alert Notifications</p>
-        {helperText && <p className="text-xs font-medium text-slate-600">{helperText}</p>}
+    <div className="space-y-4 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+      <div className="space-y-1">
+        <p className="text-[15px] font-semibold text-slate-900">Alert Notifications</p>
+        {helperText && <p className="text-[13px] font-medium text-slate-600">{helperText}</p>}
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}-email`} className="text-xs">
-          Emails (max 5)
-        </Label>
-        <div className="flex gap-2">
-          <Input
-            id={`${idPrefix}-email`}
-            type="email"
-            placeholder="ops@example.com"
-            value={draft.emailInput}
-            onChange={(e) =>
-              onChange((prev) => ({ ...prev, emailInput: e.target.value, emailError: '' }))
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleAddEmail();
+      <div className="space-y-1">
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-email`}>
+            Emails (max 5)
+          </Label>
+          <div className="flex gap-2">
+            <Input
+              id={`${idPrefix}-email`}
+              type="email"
+              placeholder="ops@example.com"
+              value={draft.emailInput}
+              onChange={(e) =>
+                onChange((prev) => ({ ...prev, emailInput: e.target.value, emailError: '' }))
               }
-            }}
-          />
-          <Button type="button" variant="outline" size="sm" onClick={handleAddEmail}>
-            Add
-          </Button>
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddEmail();
+                }
+              }}
+            />
+            <Button type="button" variant="outline" size="sm" onClick={handleAddEmail}>
+              Add
+            </Button>
+          </div>
         </div>
-        {draft.emailError && <p className="text-xs text-red-600">{draft.emailError}</p>}
+        {draft.emailError && <p className="text-[13px] font-medium text-red-600">{draft.emailError}</p>}
         {draft.emails.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
+          <div className="flex flex-wrap gap-2 pt-1">
             {draft.emails.map((email) => (
               <span
                 key={email}
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 py-1 text-[13px] font-medium text-slate-800"
               >
                 {email}
                 <button
@@ -87,10 +89,10 @@ export function NotificationSettingsFields({
                       emailError: '',
                     }))
                   }
-                  className="text-slate-400 hover:text-red-600 cursor-pointer"
+                  className="text-slate-500 hover:text-red-600 cursor-pointer"
                   aria-label={`Remove ${email}`}
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </span>
             ))}
@@ -98,30 +100,32 @@ export function NotificationSettingsFields({
         )}
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}-mobile`} className="text-xs">
-          Mobile Number
-        </Label>
-        <Input
-          id={`${idPrefix}-mobile`}
-          placeholder="e.g. +919876543211"
-          value={draft.mobile}
-          onChange={(e) =>
-            onChange((prev) => ({
-              ...prev,
-              mobile: e.target.value,
-              mobileError: '',
-              smsSwitchError: '',
-            }))
-          }
-        />
-        {draft.mobileError && <p className="text-xs text-red-600">{draft.mobileError}</p>}
+      <div className="space-y-1">
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-mobile`}>
+            Mobile Number
+          </Label>
+          <Input
+            id={`${idPrefix}-mobile`}
+            placeholder="e.g. +919876543211"
+            value={draft.mobile}
+            onChange={(e) =>
+              onChange((prev) => ({
+                ...prev,
+                mobile: e.target.value,
+                mobileError: '',
+                smsSwitchError: '',
+              }))
+            }
+          />
+        </div>
+        {draft.mobileError && <p className="text-[13px] font-medium text-red-600">{draft.mobileError}</p>}
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2">
-            <span className="text-xs font-medium text-slate-700">Email alerts</span>
+          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3.5 py-2.5">
+            <span className="text-[14px] font-semibold text-slate-800">Email alerts</span>
             <Switch
               checked={draft.emailNotificationEnabled}
               disabled={!draft.emailNotificationEnabled && draft.emails.length === 0}
@@ -135,13 +139,13 @@ export function NotificationSettingsFields({
             />
           </div>
           {draft.emailSwitchError && (
-            <p className="text-xs font-medium text-red-700">{draft.emailSwitchError}</p>
+            <p className="text-[13px] font-medium text-red-700">{draft.emailSwitchError}</p>
           )}
         </div>
 
         <div className="space-y-1">
-          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3 py-2">
-            <span className="text-xs font-medium text-slate-700">SMS alerts</span>
+          <div className="flex items-center justify-between rounded-[8px] border border-[#E2E8F0] bg-white px-3.5 py-2.5">
+            <span className="text-[14px] font-semibold text-slate-800">SMS alerts</span>
             <Switch
               checked={draft.smsNotificationEnabled}
               disabled={!draft.smsNotificationEnabled && !draft.mobile.trim()}
@@ -155,7 +159,7 @@ export function NotificationSettingsFields({
             />
           </div>
           {draft.smsSwitchError && (
-            <p className="text-xs font-medium text-red-700">{draft.smsSwitchError}</p>
+            <p className="text-[13px] font-medium text-red-700">{draft.smsSwitchError}</p>
           )}
         </div>
       </div>

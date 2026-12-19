@@ -194,7 +194,7 @@ export function LiveStreamCard({
             type="button"
             size="sm"
             variant={isFullscreen ? 'secondary' : 'outline'}
-            className={compact && !isFullscreen ? 'h-8 w-8 p-0' : undefined}
+            className={compact && !isFullscreen ? 'h-9 w-9 p-0' : undefined}
             onClick={() => void handleCopyUrl()}
             title="Copy stream URL"
           >
@@ -206,7 +206,7 @@ export function LiveStreamCard({
               asChild
               size="sm"
               variant={isFullscreen ? 'secondary' : 'outline'}
-              className={compact && !isFullscreen ? 'h-8 w-8 p-0' : undefined}
+              className={compact && !isFullscreen ? 'h-9 w-9 p-0' : undefined}
               title="Open stream in new tab"
             >
               <a href={trimmedUrl} target="_blank" rel="noopener noreferrer">
@@ -218,7 +218,7 @@ export function LiveStreamCard({
           <Button
             type="button"
             size="sm"
-            className={compact && !isFullscreen ? 'h-8 w-8 p-0' : undefined}
+            className={compact && !isFullscreen ? 'h-9 w-9 p-0' : undefined}
             onClick={() => void handleToggleFullscreen()}
             title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
           >

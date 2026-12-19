@@ -516,7 +516,7 @@ export function DeviceManagementView({
 
       {isSuperAdmin && selectedIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-emerald-200 bg-emerald-50 px-4 py-2.5">
-          <span className="text-xs font-medium text-[#123B32]">
+          <span className="text-[14px] font-semibold text-[#123B32]">
             {selectedIds.length} assigned device(s) selected
           </span>
           <div className="flex items-center gap-2">
@@ -625,42 +625,48 @@ export function DeviceManagementView({
           <form
             onSubmit={createForm.handleSubmit(handleCreateSubmit)}
             autoComplete="off"
-            className="space-y-4"
+            className="space-y-5"
           >
-            <div className="space-y-2">
-              <Label>Serial Number</Label>
-              <Input placeholder="e.g. CAM-001" {...createForm.register('serialNo')} />
+            <div className="space-y-1">
+              <div className="space-y-2">
+                <Label required>Serial Number</Label>
+                <Input placeholder="e.g. CAM-001" {...createForm.register('serialNo')} />
+              </div>
               {createForm.formState.errors.serialNo && (
-                <p className="!mt-1 text-xs text-red-600">
+                <p className="text-[13px] font-medium text-red-600">
                   {createForm.formState.errors.serialNo.message}
                 </p>
               )}
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Device Name</Label>
-                <Input placeholder="e.g. Atrium Camera" {...createForm.register('name')} />
+              <div className="space-y-1">
+                <div className="space-y-2">
+                  <Label>Device Name</Label>
+                  <Input placeholder="e.g. Atrium Camera" {...createForm.register('name')} />
+                </div>
                 {createForm.formState.errors.name && (
-                  <p className="!mt-1 text-xs text-red-600">{createForm.formState.errors.name.message}</p>
+                  <p className="text-[13px] font-medium text-red-600">{createForm.formState.errors.name.message}</p>
                 )}
               </div>
 
-              <div className="space-y-2">
-                <Label>Stream URL</Label>
-                <Input
-                  placeholder="rtsp://cam.example.com/live"
-                  {...createForm.register('streamUrl')}
-                />
+              <div className="space-y-1">
+                <div className="space-y-2">
+                  <Label>Stream URL</Label>
+                  <Input
+                    placeholder="rtsp://cam.example.com/live"
+                    {...createForm.register('streamUrl')}
+                  />
+                </div>
                 {createForm.formState.errors.streamUrl && (
-                  <p className="!mt-1 text-xs text-red-600">
+                  <p className="text-[13px] font-medium text-red-600">
                     {createForm.formState.errors.streamUrl.message}
                   </p>
                 )}
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-[14px] font-semibold text-slate-800 cursor-pointer">
               <input
                 type="checkbox"
                 {...createForm.register('hasMic')}
@@ -670,10 +676,10 @@ export function DeviceManagementView({
             </label>
 
             <div className="space-y-4 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-              <p className="text-xs font-semibold text-slate-700">Assign to Location</p>
+              <p className="text-[15px] font-semibold text-slate-900">Assign to Location</p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label className="text-xs">Organization</Label>
+                  <Label className="text-[14px]">Organization</Label>
                   <Select
                     options={[
                       { label: 'Do not assign (In Stock)', value: '' },
@@ -685,7 +691,7 @@ export function DeviceManagementView({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs">Location</Label>
+                  <Label className="text-[14px]" required={Boolean(watchedCreateOrgId)}>Location</Label>
                   <Select
                     disabled={!watchedCreateOrgId}
                     options={[
@@ -740,7 +746,7 @@ export function DeviceManagementView({
           </DialogHeader>
           <div className="space-y-4">
             {reassigningDevice?.currentAssignment && (
-              <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-slate-600">
+              <div className="rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[14px] font-medium text-slate-700">
                 Current: <strong>{reassigningDevice.currentAssignment.org.name}</strong> ·{' '}
                 {reassigningDevice.currentAssignment.place.name} (
                 {reassigningDevice.currentAssignment.place.type})
@@ -777,7 +783,7 @@ export function DeviceManagementView({
             </div>
             <div className="collapse-panel" data-open={Boolean(isReassignOrgChanging)}>
               <div className="collapse-panel-inner">
-                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+                <p className="text-[13px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
                   User access to this device will be cleared.
                 </p>
               </div>
@@ -807,7 +813,7 @@ export function DeviceManagementView({
             <DialogTitle>Return Device · {returningDevice?.serialNo}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+            <p className="text-[13px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
               Returning this device marks it as Returned and removes user access to it.
             </p>
             <div className="space-y-2">
@@ -838,7 +844,7 @@ export function DeviceManagementView({
             <DialogTitle>Return Selected Devices ({selectedIds.length})</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+            <p className="text-[13px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
               This is an all-or-nothing batch return. Users will lose access to all returned
               devices.
             </p>

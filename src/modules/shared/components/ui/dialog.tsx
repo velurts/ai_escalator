@@ -36,11 +36,11 @@ export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLD
 }
 
 export function DialogTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn('text-xl font-bold tracking-tight text-slate-900', className)} {...props} />;
+  return <h2 className={cn('text-[22px] font-bold tracking-tight text-slate-900', className)} {...props} />;
 }
 
 export function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-sm font-medium text-slate-600', className)} {...props} />;
+  return <p className={cn('text-[15px] font-medium text-slate-700', className)} {...props} />;
 }
 
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

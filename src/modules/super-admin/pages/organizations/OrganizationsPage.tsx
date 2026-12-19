@@ -631,21 +631,23 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
               <div className="collapse-panel" data-open={Boolean(formError)}>
                 <div className="collapse-panel-inner">
                   {formError && (
-                    <div className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                    <div className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-[14px] font-medium text-red-700">
                       {formError}
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="org-name">Organization Name</Label>
-                <Input
-                  id="org-name"
-                  placeholder="e.g. Central Mall"
-                  {...register('name')}
-                />
-                {errors.name && <p className="!mt-1 text-xs text-red-600">{errors.name.message}</p>}
+              <div className="space-y-1">
+                <div className="space-y-2">
+                  <Label htmlFor="org-name" required={!isEditing}>Organization Name</Label>
+                  <Input
+                    id="org-name"
+                    placeholder="e.g. Central Mall"
+                    {...register('name')}
+                  />
+                </div>
+                {errors.name && <p className="text-[13px] font-medium text-red-600">{errors.name.message}</p>}
               </div>
 
               <div className="space-y-4 border-t border-[#E2E8F0] pt-4">
@@ -678,7 +680,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
 
                 <div className="collapse-panel" data-open={isEditingInactiveOrg}>
                   <div className="collapse-panel-inner">
-                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
+                    <p className="text-[13px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-[8px] px-3 py-2">
                       This organization is deactivated. You can update existing details, but new
                       locations cannot be added until it is reactivated.
                     </p>
@@ -686,7 +688,7 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                 </div>
 
                 {fields.length === 0 ? (
-                  <p className="rounded-[8px] border border-dashed border-[#E2E8F0] px-3 py-4 text-center text-xs text-slate-400">
+                  <p className="rounded-[8px] border border-dashed border-[#CBD5E1] px-3 py-4 text-center text-[14px] font-medium text-slate-600">
                     No locations added yet. Click &quot;Add Location&quot; to add one.
                   </p>
                 ) : (
@@ -703,13 +705,13 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                           className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4 animate-card-enter"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-slate-700">
+                            <span className="text-[15px] font-bold text-slate-800">
                               Location {index + 1}
                             </span>
                             <div className="flex items-center gap-3">
                               {isExistingPlace && (
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs text-slate-600">Active</span>
+                                  <span className="text-[14px] font-medium text-slate-700">Active</span>
                                   <Switch
                                     checked={Boolean(rowValue?.isActive)}
                                     disabled={hasActiveDevices}
@@ -760,59 +762,67 @@ export function OrganizationsPage({ defaultOpenAdd = false }: { defaultOpenAdd?:
                           </div>
 
                           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="space-y-2">
-                              <Label className="text-xs">Location Name</Label>
-                              <Input
-                                placeholder="e.g. Atrium Lift 1"
-                                {...register(`places.${index}.name`)}
-                              />
+                            <div className="space-y-1">
+                              <div className="space-y-2">
+                                <Label className="text-[14px]" required={!isEditing}>Location Name</Label>
+                                <Input
+                                  placeholder="e.g. Atrium Lift 1"
+                                  {...register(`places.${index}.name`)}
+                                />
+                              </div>
                               {rowErrors?.name && (
-                                <p className="!mt-1 text-xs text-red-600">{rowErrors.name.message}</p>
+                                <p className="text-[13px] font-medium text-red-600">{rowErrors.name.message}</p>
                               )}
                             </div>
 
-                            <div className="space-y-2">
-                              <Label className="text-xs">Type</Label>
-                              <Select
-                                disabled={hasActiveDevices}
-                                options={[
-                                  { label: 'Lift', value: 'LIFT' },
-                                  { label: 'Escalator', value: 'ESCALATOR' },
-                                ]}
-                                {...register(`places.${index}.type`)}
-                              />
+                            <div className="space-y-1">
+                              <div className="space-y-2">
+                                <Label className="text-[14px]" required={!isEditing}>Type</Label>
+                                <Select
+                                  disabled={hasActiveDevices}
+                                  options={[
+                                    { label: 'Lift', value: 'LIFT' },
+                                    { label: 'Escalator', value: 'ESCALATOR' },
+                                  ]}
+                                  {...register(`places.${index}.type`)}
+                                />
+                              </div>
                               {rowErrors?.type && (
-                                <p className="!mt-1 text-xs text-red-600">{rowErrors.type.message}</p>
+                                <p className="text-[13px] font-medium text-red-600">{rowErrors.type.message}</p>
                               )}
                             </div>
                           </div>
 
                           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="space-y-2">
-                              <Label className="text-xs">Address</Label>
-                              <Input
-                                placeholder="e.g. Main Concourse"
-                                {...register(`places.${index}.address`)}
-                              />
+                            <div className="space-y-1">
+                              <div className="space-y-2">
+                                <Label className="text-[14px]">Address</Label>
+                                <Input
+                                  placeholder="e.g. Main Concourse"
+                                  {...register(`places.${index}.address`)}
+                                />
+                              </div>
                               {rowErrors?.address && (
-                                <p className="!mt-1 text-xs text-red-600">{rowErrors.address.message}</p>
+                                <p className="text-[13px] font-medium text-red-600">{rowErrors.address.message}</p>
                               )}
                             </div>
 
-                            <div className="space-y-2">
-                              <Label className="text-xs">City</Label>
-                              <Input
-                                placeholder="e.g. Metropolis"
-                                {...register(`places.${index}.city`)}
-                              />
+                            <div className="space-y-1">
+                              <div className="space-y-2">
+                                <Label className="text-[14px]">City</Label>
+                                <Input
+                                  placeholder="e.g. Metropolis"
+                                  {...register(`places.${index}.city`)}
+                                />
+                              </div>
                               {rowErrors?.city && (
-                                <p className="!mt-1 text-xs text-red-600">{rowErrors.city.message}</p>
+                                <p className="text-[13px] font-medium text-red-600">{rowErrors.city.message}</p>
                               )}
                             </div>
                           </div>
 
                           {hasActiveDevices && (
-                            <p className="text-xs font-medium text-amber-800">
+                            <p className="text-[13px] font-medium text-amber-800">
                               A device is currently assigned ({rowValue?.activeDevices} active).
                               Return the device first before deleting or deactivating this location.
                             </p>
