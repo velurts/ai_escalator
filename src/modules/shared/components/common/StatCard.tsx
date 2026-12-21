@@ -37,9 +37,9 @@ export function StatCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1.5">
-          <p className="text-[13px] font-bold uppercase tracking-wide text-slate-700">{title}</p>
-          <p className="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">{value}</p>
-          {subtitle && <p className="text-xs font-medium text-slate-600">{subtitle}</p>}
+          <p className="text-[13px] font-medium uppercase tracking-wide text-slate-500">{title}</p>
+          <p className="text-3xl font-bold tracking-tight text-slate-900 tabular-nums">{value}</p>
+          {subtitle && <p className="text-xs font-normal text-slate-500">{subtitle}</p>}
         </div>
         <div
           className={cn(

@@ -72,7 +72,7 @@ export function OrganizationDetailsPage() {
     <div className="space-y-6">
       <PageHeader
         title={org.name}
-        description={`Organization ID: ${org.id} • Created ${formatDate(org.createdAt)}`}
+        description={`Created ${formatDate(org.createdAt)}`}
         breadcrumbs={
           isSuperAdmin
             ? [
@@ -130,21 +130,21 @@ export function OrganizationDetailsPage() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Organization Profile</CardTitle>
+          <CardTitle className="font-semibold text-slate-700">Organization Profile</CardTitle>
           <StatusBadge status={org.status} />
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-sm">
           <div>
-            <p className="text-xs text-slate-500">Contact Person</p>
-            <p className="font-medium text-slate-900">{org.contactPerson}</p>
+            <p className="text-xs font-medium text-slate-500">Contact Person</p>
+            <p className="font-semibold text-slate-900">{org.contactPerson}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-500">Phone</p>
-            <p className="font-medium text-slate-900">{org.phone}</p>
+            <p className="text-xs font-medium text-slate-500">Phone</p>
+            <p className="font-semibold text-slate-900">{org.phone}</p>
           </div>
           <div>
-            <p className="text-xs text-slate-500">Address</p>
-            <p className="font-medium text-slate-900">{org.address}</p>
+            <p className="text-xs font-medium text-slate-500">Address</p>
+            <p className="font-semibold text-slate-900">{org.address}</p>
           </div>
         </CardContent>
       </Card>
@@ -152,7 +152,7 @@ export function OrganizationDetailsPage() {
       <div className={`grid grid-cols-1 gap-4 ${isSuperAdmin ? 'lg:grid-cols-2' : ''}`}>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Locations ({places.length})</CardTitle>
+            <CardTitle className="font-semibold text-slate-700">Locations ({places.length})</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {places.length > 0 ? (
@@ -194,7 +194,7 @@ export function OrganizationDetailsPage() {
         {isSuperAdmin && (
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Devices ({org.activeDevices ?? 0} Active)</CardTitle>
+              <CardTitle className="font-semibold text-slate-700">Devices ({org.activeDevices ?? 0} Active)</CardTitle>
               <Button
                 size="sm"
                 variant="outline"
