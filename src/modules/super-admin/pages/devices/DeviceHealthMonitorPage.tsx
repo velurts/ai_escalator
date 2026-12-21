@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { RefreshCw, RotateCcw } from 'lucide-react';
+import { BarChart3, List, RefreshCw, RotateCcw } from 'lucide-react';
+import { DeviceHealthAnalytics } from '@/modules/shared/components/devices/DeviceHealthAnalytics';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
 import { AlertLocationCell } from '@/modules/shared/components/alerts/AlertBadges';
@@ -127,6 +128,7 @@ export function DeviceHealthMonitorPage({
   const hideOrg = Boolean(fixedOrgId) || isUserMode;
 
   const [search, setSearch] = useState('');
+  const [viewMode, setViewMode] = useState<'list' | 'analytics'>('list');
   const debouncedSearch = useDebounce(search, 350);
   const [orgFilter, setOrgFilter] = useState('ALL');
   const [placeFilter, setPlaceFilter] = useState('ALL');
@@ -370,16 +372,27 @@ export function DeviceHealthMonitorPage({
           { label: isAdminMode || isUserMode ? 'Device Status' : 'Device Health' },
         ]}
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isFetching}
-            onClick={() => void refetch()}
-          >
-            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-[8px] border border-[#E2E8F0] bg-slate-50 p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${viewMode === 'list' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+              >
+                <List className="h-3.5 w-3.5" />List
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('analytics')}
+                className={`inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${viewMode === 'analytics' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+              >
+                <BarChart3 className="h-3.5 w-3.5" />Analytics
+              </button>
+            </div>
+            <Button type="button" variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+              <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />Refresh
+            </Button>
+          </div>
         }
       />
 
@@ -429,30 +442,26 @@ export function DeviceHealthMonitorPage({
         </div>
       </div>
 
-      <DataTable
-        data={items}
-        columns={columns}
-        keyExtractor={(d) => d.id}
-        isLoading={isLoading}
-        isError={isError}
-        errorMessage={getDeviceErrorMessage(error, 'Unable to load device health.')}
-        onRetry={() => void refetch()}
-        page={data?.page ?? page}
-        pageSize={data?.pageSize ?? pageSize}
-        total={data?.total ?? 0}
-        totalPages={data?.totalPages ?? 1}
-        onPageChange={setPage}
-        emptyTitle={hasActiveFilters ? 'No devices match your filters' : 'No devices found'}
-        onRowClick={(d) =>
-          navigate(
-            isUserMode
-              ? ROUTES.USER.CAMERA_DETAILS(d.id)
-              : isAdminMode
-              ? ROUTES.ADMIN.CAMERA_DETAILS(d.id)
-              : ROUTES.SUPER_ADMIN.CAMERA_DETAILS(d.id)
-          )
-        }
-      />
+      {viewMode === 'analytics' ? (
+        <DeviceHealthAnalytics panelMode={panelMode} search={debouncedSearch || undefined} orgId={effectiveOrgId} placeId={placeFilter} enabled={isUserMode || !fixedOrgId || Boolean(effectiveOrgId)} refetchInterval={POLL_INTERVAL} />
+      ) : (
+        <DataTable
+          data={items}
+          columns={columns}
+          keyExtractor={(d) => d.id}
+          isLoading={isLoading}
+          isError={isError}
+          errorMessage={getDeviceErrorMessage(error, 'Unable to load device health.')}
+          onRetry={() => void refetch()}
+          page={data?.page ?? page}
+          pageSize={data?.pageSize ?? pageSize}
+          total={data?.total ?? 0}
+          totalPages={data?.totalPages ?? 1}
+          onPageChange={setPage}
+          emptyTitle={hasActiveFilters ? 'No devices match your filters' : 'No devices found'}
+          onRowClick={(d) => navigate(isUserMode ? ROUTES.USER.CAMERA_DETAILS(d.id) : isAdminMode ? ROUTES.ADMIN.CAMERA_DETAILS(d.id) : ROUTES.SUPER_ADMIN.CAMERA_DETAILS(d.id))}
+        />
+      )}
     </div>
   );
 }

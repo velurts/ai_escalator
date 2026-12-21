@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deviceService } from '@/modules/shared/services/deviceService';
+import type { HealthAnalyticsParams } from '@/modules/shared/types/deviceAnalytics';
 import type {
   CreateDevicePayload,
   DeviceListParams,
@@ -12,6 +13,8 @@ export const deviceKeys = {
   list: (params?: DeviceListParams) => ['devices', 'list', params] as const,
   assignedAll: (orgId: string | number) => ['devices', 'assigned-all', String(orgId)] as const,
   detail: (id: string) => ['devices', 'detail', id] as const,
+  healthAnalytics: (params?: HealthAnalyticsParams) =>
+    ['devices', 'health-analytics', params ?? {}] as const,
 };
 
 interface UseDevicesOptions {
@@ -142,5 +145,21 @@ export function useUpdateDeviceStatus() {
       qc.invalidateQueries({ queryKey: deviceKeys.all });
       qc.invalidateQueries({ queryKey: deviceKeys.detail(vars.id) });
     },
+  });
+}
+
+export function useDeviceHealthAnalytics(
+  params?: HealthAnalyticsParams,
+  enabled = true,
+  refetchInterval?: number | false
+) {
+  return useQuery({
+    queryKey: deviceKeys.healthAnalytics(params),
+    queryFn: () => deviceService.getHealthAnalytics(params),
+    enabled,
+    placeholderData: keepPreviousData,
+    ...(refetchInterval !== undefined
+      ? { refetchInterval, refetchIntervalInBackground: false }
+      : {}),
   });
 }

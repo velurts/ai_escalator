@@ -31,6 +31,7 @@ export const API_CONFIG = {
     },
     DEVICES: {
       list: '/api/devices',
+      healthAnalytics: '/api/devices/health-analytics',
       details: (id: string) => `/api/devices/${id}`,
       create: '/api/devices',
       update: (id: string) => `/api/devices/${id}`,
