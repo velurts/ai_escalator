@@ -26,6 +26,11 @@ const UsersPage = lazy(() =>
 const AlertsPage = lazy(() =>
   import('@/modules/shared/pages/alerts/AlertsPage').then((m) => ({ default: m.AlertsPage }))
 );
+const MediaGalleryPage = lazy(() =>
+  import('@/modules/shared/pages/media/MediaGalleryPage').then((m) => ({
+    default: m.MediaGalleryPage,
+  }))
+);
 const CamerasPage = lazy(() =>
   import('@/modules/shared/pages/cameras/CamerasPage').then((m) => ({ default: m.CamerasPage }))
 );
@@ -66,6 +71,7 @@ export const superAdminRoutes = (
         path={ROUTES.SUPER_ADMIN.ALERTS}
         element={<AlertsPage key="sa-alerts" panelMode="super-admin" />}
       />
+      <Route path={ROUTES.SUPER_ADMIN.MEDIA} element={<MediaGalleryPage key="sa-media" />} />
       <Route
         path={ROUTES.SUPER_ADMIN.CAMERAS}
         element={<CamerasPage key="sa-cameras" panelMode="super-admin" />}

@@ -43,6 +43,11 @@ const UsersPage = lazy(() =>
 const AlertsPage = lazy(() =>
   import('@/modules/shared/pages/alerts/AlertsPage').then((m) => ({ default: m.AlertsPage }))
 );
+const MediaGalleryPage = lazy(() =>
+  import('@/modules/shared/pages/media/MediaGalleryPage').then((m) => ({
+    default: m.MediaGalleryPage,
+  }))
+);
 const FaultsPage = lazy(() =>
   import('@/modules/shared/pages/faults/FaultsPage').then((m) => ({ default: m.FaultsPage }))
 );
@@ -129,6 +134,7 @@ export const adminRoutes = (
           }
         />
         <Route path={ROUTES.ADMIN.ALERTS} element={<AdminAlertsRoute />} />
+        <Route path={ROUTES.ADMIN.MEDIA} element={<MediaGalleryPage key="adm-media" />} />
         <Route
           path={ROUTES.ADMIN.CAMERA_EVENTS}
           element={<Navigate to={ROUTES.ADMIN.ALERTS} replace />}
