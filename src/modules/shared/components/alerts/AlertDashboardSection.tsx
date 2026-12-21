@@ -109,7 +109,7 @@ export function AlertDashboardSection({
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-slate-900">Alerts Overview</h2>
+        <h2 className="text-base font-semibold text-slate-700">Alerts Overview</h2>
         <div className="inline-flex rounded-[8px] border border-[#E2E8F0] bg-white p-1">
           {RANGE_OPTIONS.map((opt) => (
             <button
@@ -193,7 +193,7 @@ export function AlertDashboardSection({
       {/* By Type & Top 5 Locations */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-slate-900">By Event Type</h3>
+          <h3 className="text-sm font-semibold text-slate-700">By Event Type</h3>
           <div className="space-y-2.5">
             {ALERT_TYPES.map((t) => {
               const count = byType?.[t] ?? 0;
@@ -224,7 +224,7 @@ export function AlertDashboardSection({
         </div>
 
         <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-slate-900">Top 5 Locations</h3>
+          <h3 className="text-sm font-semibold text-slate-700">Top 5 Locations</h3>
           {topPlaces.length === 0 ? (
             <p className="py-8 text-center text-xs text-slate-400">No alerts found</p>
           ) : (
@@ -258,7 +258,7 @@ export function AlertDashboardSection({
       {/* Recent Alerts */}
       <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900">Recent Alerts</h3>
+          <h3 className="text-sm font-semibold text-slate-700">Recent Alerts</h3>
           <Button variant="outline" size="sm" onClick={() => goToAlerts()}>
             View All
             <ChevronRight className="h-3.5 w-3.5" />

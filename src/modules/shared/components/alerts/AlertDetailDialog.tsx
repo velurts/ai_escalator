@@ -118,46 +118,46 @@ export function AlertDetailDialog({
 
             <div className="grid grid-cols-1 gap-3.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:grid-cols-2">
               <div>
-                <p className="text-[13px] font-semibold text-slate-600">Occurred At</p>
+                <p className="text-[13px] font-medium text-slate-500">Occurred At</p>
                 <p className="text-[15px] font-semibold text-slate-900" title={alert.occurredAt}>
                   {format(new Date(alert.occurredAt), 'dd MMM yyyy, HH:mm:ss')}
                 </p>
               </div>
               <div>
-                <p className="text-[13px] font-semibold text-slate-600">Received At</p>
+                <p className="text-[13px] font-medium text-slate-500">Received At</p>
                 <p className="text-[15px] font-semibold text-slate-900" title={alert.receivedAt}>
                   {format(new Date(alert.receivedAt), 'dd MMM yyyy, HH:mm:ss')}
                 </p>
               </div>
               <div>
-                <p className="text-[13px] font-semibold text-slate-600">Organization</p>
+                <p className="text-[13px] font-medium text-slate-500">Organization</p>
                 <p className="text-[15px] font-semibold text-slate-900">{alert.org?.name || '—'}</p>
               </div>
               <div>
-                <p className="text-[13px] font-semibold text-slate-600">Location</p>
+                <p className="text-[13px] font-medium text-slate-500">Location</p>
                 <div className="mt-0.5">
                   <AlertLocationCell name={alert.place?.name} type={alert.place?.type} />
                 </div>
               </div>
               <div>
-                <p className="text-[13px] font-semibold text-slate-600">Device</p>
+                <p className="text-[13px] font-medium text-slate-500">Device</p>
                 <p className="text-[15px] font-semibold text-slate-900">
                   {alert.device?.name ? `${alert.device.name} · ` : ''}
                   <span className="font-mono">{alert.device?.serialNo || '—'}</span>
                 </p>
               </div>
               <div>
-                <p className="text-[13px] font-semibold text-slate-600">Event ID</p>
-                <p className="font-mono text-[14px] font-medium text-slate-900 break-all">{alert.eventId}</p>
+                <p className="text-[13px] font-medium text-slate-500">Event ID</p>
+                <p className="font-mono text-[14px] font-semibold text-slate-900 break-all">{alert.eventId}</p>
               </div>
               <div>
-                <p className="text-[13px] font-semibold text-slate-600">Operating Mode</p>
+                <p className="text-[13px] font-medium text-slate-500">Operating Mode</p>
                 <p className="text-[15px] font-semibold capitalize text-slate-900">
                   {alert.operatingMode || '—'}
                 </p>
               </div>
               <div>
-                <p className="text-[13px] font-semibold text-slate-600">Notified At</p>
+                <p className="text-[13px] font-medium text-slate-500">Notified At</p>
                 <p className="text-[15px] font-semibold text-slate-900">
                   {alert.notifiedAt
                     ? format(new Date(alert.notifiedAt), 'dd MMM yyyy, HH:mm:ss')
@@ -170,8 +170,8 @@ export function AlertDetailDialog({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {alert.hasImage && (
                   <div className="space-y-2">
-                    <p className="flex items-center gap-1.5 text-[14px] font-semibold text-slate-800">
-                      <ImageIcon className="h-4 w-4 text-slate-600" />
+                    <p className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
+                      <ImageIcon className="h-4 w-4 text-slate-400" />
                       Image
                     </p>
                     {imageFailed ? (
@@ -189,8 +189,8 @@ export function AlertDetailDialog({
 
                 {alert.hasVideo && (
                   <div className="space-y-2">
-                    <p className="flex items-center gap-1.5 text-[14px] font-semibold text-slate-800">
-                      <VideoIcon className="h-4 w-4 text-slate-600" />
+                    <p className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
+                      <VideoIcon className="h-4 w-4 text-slate-400" />
                       Video
                     </p>
                     {videoFailed ? (
