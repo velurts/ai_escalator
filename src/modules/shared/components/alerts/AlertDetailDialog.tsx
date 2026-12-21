@@ -154,7 +154,7 @@ export function AlertDetailDialog({
               </div>
             </div>
 
-            {(alert.hasImage || alert.hasVideo) && (
+            {alert.hasImage || alert.hasVideo ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {alert.hasImage && (
                   <div className="space-y-2">
@@ -195,6 +195,8 @@ export function AlertDetailDialog({
                   </div>
                 )}
               </div>
+            ) : (
+              <p className="text-[14px] font-medium text-slate-500">No media attached</p>
             )}
 
             {isSuperAdmin && alert.rawPayload !== undefined && (
