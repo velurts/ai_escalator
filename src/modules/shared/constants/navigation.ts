@@ -5,6 +5,7 @@ import {
   Building2,
   Camera,
   FileText,
+  Images,
   LayoutDashboard,
   RotateCcw,
   ShieldAlert,
@@ -36,6 +37,7 @@ export const SUPER_ADMIN_NAV_ITEMS: NavGroupItem[] = [
   },
   { id: 'users', label: 'User Management', icon: Users, to: ROUTES.SUPER_ADMIN.USERS },
   { id: 'alerts', label: 'Alerts', icon: AlertTriangle, to: ROUTES.SUPER_ADMIN.ALERTS },
+  { id: 'media', label: 'Media', icon: Images, to: ROUTES.SUPER_ADMIN.MEDIA },
   { id: 'cameras', label: 'Device Management', icon: Camera, to: ROUTES.SUPER_ADMIN.CAMERAS },
   {
     id: 'device-health',
@@ -63,6 +65,7 @@ export const ADMIN_NAV_ITEMS: NavGroupItem[] = [
   { id: 'monitoring', label: 'Camera Monitoring', icon: Video, to: ROUTES.ADMIN.MONITORING },
   { id: 'device-status', label: 'Device Status', icon: Activity, to: ROUTES.ADMIN.DEVICE_STATUS },
   { id: 'alerts', label: 'Alerts', icon: AlertTriangle, to: ROUTES.ADMIN.ALERTS },
+  { id: 'media', label: 'Media', icon: Images, to: ROUTES.ADMIN.MEDIA },
   { id: 'faults', label: 'Fault Monitoring', icon: ShieldAlert, to: ROUTES.ADMIN.FAULTS },
   { id: 'reports', label: 'Reports', icon: FileText, to: ROUTES.ADMIN.REPORTS },
 ];
@@ -74,5 +77,6 @@ export const USER_NAV_ITEMS: NavGroupItem[] = [
   { id: 'cameras', label: 'Camera View', icon: Camera, to: ROUTES.USER.CAMERAS },
   { id: 'faults', label: 'Fault Monitoring', icon: ShieldAlert, to: ROUTES.USER.FAULTS },
   { id: 'alerts', label: 'Alerts', icon: AlertTriangle, to: ROUTES.USER.ALERTS },
+  { id: 'media', label: 'Media', icon: Images, to: ROUTES.USER.MEDIA },
   { id: 'reports', label: 'Reports', icon: FileText, to: ROUTES.USER.REPORTS },
 ];

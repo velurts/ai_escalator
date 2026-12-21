@@ -31,6 +31,7 @@ export const API_CONFIG = {
     },
     DEVICES: {
       list: '/api/devices',
+      healthAnalytics: '/api/devices/health-analytics',
       details: (id: string) => `/api/devices/${id}`,
       create: '/api/devices',
       update: (id: string) => `/api/devices/${id}`,
@@ -73,6 +74,12 @@ export const API_CONFIG = {
       details: (id: string | number) => `/api/alerts/${id}`,
       image: (id: string | number) => `/api/alerts/${id}/image`,
       video: (id: string | number) => `/api/alerts/${id}/video`,
+    },
+    MEDIA: {
+      devices: '/api/media/devices',
+      files: (deviceId: string | number) => `/api/media/devices/${deviceId}/files`,
+      file: (deviceId: string | number, kind: 'image' | 'video', name: string, download = false) =>
+        `/api/media/devices/${deviceId}/files/${kind}/${encodeURIComponent(name)}${download ? '?download=1' : ''}`,
     },
     DEVICE_COMMANDS: {
       create: (deviceId: string | number) => `/api/devices/${deviceId}/commands`,

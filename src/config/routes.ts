@@ -10,6 +10,7 @@ export const ROUTES = {
     ORGANIZATION_DETAILS: (id = ':id') => `/super-admin/organizations/${id}`,
     USERS: '/super-admin/users',
     ALERTS: '/super-admin/alerts',
+    MEDIA: '/super-admin/media',
     CAMERAS: '/super-admin/cameras',
     DEVICE_HEALTH: '/super-admin/device-health',
     RETURNED_DEVICES: '/super-admin/returned-devices',
@@ -30,6 +31,7 @@ export const ROUTES = {
     MONITORING_LIFT: '/admin/monitoring/lift',
     MONITORING_ESCALATOR: '/admin/monitoring/escalator',
     ALERTS: '/admin/alerts',
+    MEDIA: '/admin/media',
     CAMERA_EVENTS: '/admin/camera-events',
     FAULTS: '/admin/faults',
     REPORTS: '/admin/reports',
@@ -46,6 +48,7 @@ export const ROUTES = {
     CAMERA_DETAILS: (id = ':id') => `/user/cameras/${id}`,
     FAULTS: '/user/faults',
     ALERTS: '/user/alerts',
+    MEDIA: '/user/media',
     REPORTS: '/user/reports',
   },
 } as const;

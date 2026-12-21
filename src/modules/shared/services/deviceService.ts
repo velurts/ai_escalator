@@ -1,6 +1,13 @@
 import { API_CONFIG } from '@/config/apiConfig';
 import { apiClient } from './apiClient';
 import type {
+  HealthAnalyticsItem,
+  HealthAnalyticsParams,
+  HealthAnalyticsRange,
+  HealthAnalyticsResponse,
+  MetricOhlc,
+} from '@/modules/shared/types/deviceAnalytics';
+import type {
   APIResponse,
   BulkReturnDevicesResponse,
   CreateDevicePayload,
@@ -297,5 +304,55 @@ export const deviceService = {
       { status }
     );
     return mapDevice(res.data.data);
+  },
+
+  async getHealthAnalytics(params?: HealthAnalyticsParams): Promise<HealthAnalyticsResponse> {
+    const query: Record<string, string> = {
+      range: params?.range ?? '7d',
+    };
+    if (params?.orgId) query.orgId = params.orgId;
+    if (params?.placeId) query.placeId = params.placeId;
+    if (params?.search?.trim()) query.search = params.search.trim();
+
+    const res = await apiClient.get<
+      APIResponse<{
+        range: HealthAnalyticsRange;
+        since: string | null;
+        items: Array<{
+          id: number | string;
+          serialNo: string;
+          name: string | null;
+          status: DeviceStatus;
+          org: { id: number | string; name: string } | null;
+          place: { id: number | string; name: string; type: 'LIFT' | 'ESCALATOR' } | null;
+          lastHealthAt: string | null;
+          metrics: {
+            temp: MetricOhlc | null;
+            cpu: MetricOhlc | null;
+            ram: MetricOhlc | null;
+          };
+        }>;
+      }>
+    >(API_CONFIG.endpoints.DEVICES.healthAnalytics, { params: query });
+
+    const data = res.data.data;
+    return {
+      range: data.range,
+      since: data.since,
+      items: (data.items ?? []).map(
+        (item): HealthAnalyticsItem => ({
+          id: String(item.id),
+          serialNo: item.serialNo,
+          name: item.name ?? null,
+          status: item.status,
+          org: item.org ? { id: String(item.org.id), name: item.org.name } : null,
+          place: item.place
+            ? { id: String(item.place.id), name: item.place.name, type: item.place.type }
+            : null,
+          lastHealthAt: item.lastHealthAt ?? null,
+          metrics: item.metrics,
+        })
+      ),
+    };
   },
 };
