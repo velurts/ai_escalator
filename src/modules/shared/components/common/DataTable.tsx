@@ -82,8 +82,8 @@ export function DataTable<T>({
                 <th
                   key={col.key}
                   className={cn(
-                    'px-4 py-3.5 text-[13px] font-bold uppercase tracking-wide text-slate-800 whitespace-nowrap',
-                    col.sortable && onSort && 'cursor-pointer select-none hover:text-slate-950',
+                    'px-4 py-3.5 text-[13px] font-medium uppercase tracking-wide text-slate-500 whitespace-nowrap',
+                    col.sortable && onSort && 'cursor-pointer select-none hover:text-slate-700',
                     col.className
                   )}
                   onClick={() => col.sortable && onSort && onSort(col.key)}

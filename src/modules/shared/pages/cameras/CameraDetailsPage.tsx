@@ -133,47 +133,47 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4">
-          <p className="text-xs text-slate-500">Serial Number</p>
+          <p className="text-xs font-medium text-slate-500">Serial Number</p>
           <p className="mt-1 font-mono text-sm font-semibold text-slate-900">{device.serialNo}</p>
         </div>
         <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4">
-          <p className="text-xs text-slate-500">Status</p>
+          <p className="text-xs font-medium text-slate-500">Status</p>
           <p className="mt-1 text-sm font-semibold text-slate-900">{device.status}</p>
         </div>
         <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4">
-          <p className="text-xs text-slate-500">Microphone</p>
+          <p className="text-xs font-medium text-slate-500">Microphone</p>
           <p className="mt-1 text-sm font-semibold text-slate-900">
             {device.hasMic ? 'Enabled' : 'Disabled'}
           </p>
         </div>
         <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4">
-          <p className="text-xs text-slate-500">Last Seen / Last Health</p>
-          <p className="mt-1 text-xs font-medium text-slate-900">
+          <p className="text-xs font-medium text-slate-500">Last Seen / Last Health</p>
+          <p className="mt-1 text-xs font-semibold text-slate-900">
             Seen: {device.lastSeenAt ? formatDateTime(device.lastSeenAt) : 'Never'}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs font-semibold text-slate-900">
             Health: {device.lastHealthAt ? formatDateTime(device.lastHealthAt) : 'Never'}
           </p>
         </div>
       </div>
 
       <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-2">
-        <h3 className="text-sm font-semibold text-slate-900">Current Assignment</h3>
+        <h3 className="text-sm font-semibold text-slate-700">Current Assignment</h3>
         {device.currentAssignment ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
             <div>
-              <p className="text-slate-500">Organization</p>
-              <p className="font-medium text-slate-900">{device.currentAssignment.org.name}</p>
+              <p className="font-medium text-slate-500">Organization</p>
+              <p className="font-semibold text-slate-900">{device.currentAssignment.org.name}</p>
             </div>
             <div>
-              <p className="text-slate-500">Location</p>
-              <p className="font-medium text-slate-900">
+              <p className="font-medium text-slate-500">Location</p>
+              <p className="font-semibold text-slate-900">
                 {device.currentAssignment.place.name} ({device.currentAssignment.place.type})
               </p>
             </div>
             <div>
-              <p className="text-slate-500">Assigned At</p>
-              <p className="font-medium text-slate-900">
+              <p className="font-medium text-slate-500">Assigned At</p>
+              <p className="font-semibold text-slate-900">
                 {formatDateTime(device.currentAssignment.assignedAt)}
               </p>
             </div>
@@ -190,7 +190,7 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
 
       {!isSuperAdmin && device.lastHealth && Object.keys(device.lastHealth).length > 0 && (
         <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-slate-900">Device Health</h3>
+          <h3 className="text-sm font-semibold text-slate-700">Device Health</h3>
           <DeviceStatusResult result={device.lastHealth} />
         </div>
       )}
@@ -199,7 +199,7 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
         <>
           <DeviceCommandsSection device={device} />
           <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-1.5">
-            <h3 className="text-sm font-semibold text-slate-900">Latest Health Data</h3>
+            <h3 className="text-sm font-semibold text-slate-700">Latest Health Data</h3>
             {device.lastHealth ? (
               <pre className="max-h-40 overflow-auto rounded bg-slate-50 p-3 text-xs text-slate-800">
                 {JSON.stringify(device.lastHealth, null, 2)}
@@ -210,7 +210,7 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
           </div>
 
           <div className="rounded-[12px] border border-[#E2E8F0] bg-white p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-semibold text-slate-700">
               Assignment History ({device.assignments?.length ?? 0})
             </h3>
             {device.assignments && device.assignments.length > 0 ? (
