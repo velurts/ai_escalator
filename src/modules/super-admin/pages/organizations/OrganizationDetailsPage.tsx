@@ -1,5 +1,5 @@
 import { ArrowLeft, Camera, ExternalLink, MapPin, ShieldCheck, Users } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/modules/shared/components/ui/card';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
@@ -18,16 +18,31 @@ export function OrganizationDetailsPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const currentUser = useAppSelector((s) => s.auth.user);
+  const selectedOrgId = useAppSelector((s) => s.auth.selectedOrgId);
   const isSuperAdmin = currentUser?.role === 'Super Admin';
+  const isOrgAdmin = currentUser?.role === 'Admin';
   const orgsRoute = isSuperAdmin ? ROUTES.SUPER_ADMIN.ORGANIZATIONS : ROUTES.ADMIN.DASHBOARD;
   const dashboardRoute = isSuperAdmin ? ROUTES.SUPER_ADMIN.DASHBOARD : ROUTES.ADMIN.DASHBOARD;
 
-  const { data: org, isLoading, isError, error, refetch } = useOrganization(id);
+  const isAdminOrgBlocked =
+    isOrgAdmin &&
+    (!id ||
+      id !== selectedOrgId ||
+      !(currentUser?.orgs ?? []).some((o) => String(o.id) === String(id)));
+
+  const { data: org, isLoading, isError, error, refetch } = useOrganization(
+    id,
+    !isAdminOrgBlocked
+  );
+
+  if (isAdminOrgBlocked) {
+    return <Navigate to={ROUTES.FORBIDDEN} replace />;
+  }
 
   if (isLoading) return <LoadingSkeleton rows={6} />;
   if (isError || !org) {
     const normalized = normalizeApiError(error, 'Unable to load organization details.');
-    if (normalized.status === 404) {
+    if (normalized.status === 404 || normalized.status === 403) {
       return (
         <div className="space-y-4">
           <ErrorState
