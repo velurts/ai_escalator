@@ -74,6 +74,12 @@ export const API_CONFIG = {
       image: (id: string | number) => `/api/alerts/${id}/image`,
       video: (id: string | number) => `/api/alerts/${id}/video`,
     },
+    MEDIA: {
+      devices: '/api/media/devices',
+      files: (deviceId: string | number) => `/api/media/devices/${deviceId}/files`,
+      file: (deviceId: string | number, kind: 'image' | 'video', name: string, download = false) =>
+        `/api/media/devices/${deviceId}/files/${kind}/${encodeURIComponent(name)}${download ? '?download=1' : ''}`,
+    },
     DEVICE_COMMANDS: {
       create: (deviceId: string | number) => `/api/devices/${deviceId}/commands`,
       list: (deviceId: string | number) => `/api/devices/${deviceId}/commands`,

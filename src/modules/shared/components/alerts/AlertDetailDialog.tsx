@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { ChevronDown, ChevronRight, Copy, ImageIcon, VideoIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -45,9 +45,21 @@ export function AlertDetailDialog({
   const [imgErrorId, setImgErrorId] = useState('');
   const [vidErrorId, setVidErrorId] = useState('');
   const [payloadExpanded, setPayloadExpanded] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const imageFailed = imgErrorId === alertId;
   const videoFailed = vidErrorId === alertId;
+
+  useEffect(() => {
+    if (!open || !alert?.hasVideo || videoFailed) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.play().catch(() => {
+      video.muted = true;
+      video.play().catch(() => {});
+    });
+  }, [open, alert?.id, alert?.hasVideo, videoFailed]);
 
   useEffect(() => {
     if (!isError || !alertId) return;
@@ -185,8 +197,11 @@ export function AlertDetailDialog({
                       <MediaUnavailableBox />
                     ) : (
                       <video
+                        ref={videoRef}
                         controls
-                        preload="metadata"
+                        autoPlay
+                        playsInline
+                        preload="auto"
                         src={getAlertMediaUrl(alert.id, 'video')}
                         className="w-full max-h-64 rounded-[10px] border border-[#E2E8F0] bg-black"
                         onError={() => setVidErrorId(alertId)}

@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Images } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
@@ -109,10 +109,25 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
           { label: device.serialNo },
         ]}
         actions={
-          <Button variant="outline" onClick={() => navigate(camerasRoute)}>
-            <ArrowLeft className="h-4 w-4" />
-            {fromReturnedDevices ? 'Back to Returned Devices' : 'Back to Devices'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {(isSuperAdmin || isOrgAdmin) && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  navigate(
+                    `${isSuperAdmin ? ROUTES.SUPER_ADMIN.MEDIA : ROUTES.ADMIN.MEDIA}?deviceId=${device.id}`
+                  )
+                }
+              >
+                <Images className="h-4 w-4" />
+                View media
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => navigate(camerasRoute)}>
+              <ArrowLeft className="h-4 w-4" />
+              {fromReturnedDevices ? 'Back to Returned Devices' : 'Back to Devices'}
+            </Button>
+          </div>
         }
       />
 
