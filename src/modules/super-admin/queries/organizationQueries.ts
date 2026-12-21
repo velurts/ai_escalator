@@ -33,11 +33,11 @@ export function useAllOrganizations(
   });
 }
 
-export function useOrganization(id: string) {
+export function useOrganization(id: string, enabled = true) {
   return useQuery({
     queryKey: organizationKeys.detail(id),
     queryFn: () => organizationService.getById(id),
-    enabled: Boolean(id),
+    enabled: enabled && Boolean(id),
   });
 }
 
