@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import { ImageIcon, RotateCcw, VideoIcon } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
@@ -100,13 +100,29 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
     { status: 'all' },
     canFilterOrgAndPlace && !hasFixedOrg
   );
-  const { data: places = [] } = useAllPlaces(
+  const { data: places = [], isSuccess: placesLoaded } = useAllPlaces(
     {
       orgId: canFilterOrgAndPlace && orgId !== 'ALL' ? orgId : undefined,
       status: 'all',
     },
     canFilterOrgAndPlace && (!hasFixedOrg || orgId !== 'ALL')
   );
+
+  const isInvalidFixedOrgPlace =
+    hasFixedOrg &&
+    placesLoaded &&
+    placeId !== 'ALL' &&
+    places.every((p) => String(p.id) !== String(placeId));
+
+  useEffect(() => {
+    if (!isInvalidFixedOrgPlace) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('placeId');
+    next.set('page', '1');
+    setSearchParams(next, { replace: true });
+  }, [isInvalidFixedOrgPlace, searchParams, setSearchParams]);
+
+  const effectivePlaceId = isInvalidFixedOrgPlace ? 'ALL' : placeId;
 
   const fromIso = fromDate ? localDateStartToIso(fromDate) : undefined;
   const toIso = toDate ? localDateEndToIso(toDate) : undefined;
@@ -116,7 +132,7 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
       page,
       limit,
       ...(canFilterOrgAndPlace && orgId !== 'ALL' ? { orgId } : {}),
-      ...(canFilterOrgAndPlace && placeId !== 'ALL' ? { placeId } : {}),
+      ...(canFilterOrgAndPlace && effectivePlaceId !== 'ALL' ? { placeId: effectivePlaceId } : {}),
       ...(severity !== 'ALL' ? { severity } : {}),
       ...(type !== 'ALL' ? { type } : {}),
       ...(fromIso ? { from: fromIso } : {}),

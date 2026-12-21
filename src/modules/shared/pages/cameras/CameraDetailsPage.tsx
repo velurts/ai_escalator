@@ -12,13 +12,16 @@ import { ROUTES } from '@/config/routes';
 import { useAuth } from '@/modules/shared/hooks/useAuth';
 import { useDevice } from '@/modules/shared/queries/deviceQueries';
 import { getDeviceErrorMessage } from '@/modules/shared/services/deviceService';
+import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
 import { formatDateTime } from '@/modules/shared/utils/formatters';
+import { useAppSelector } from '@/redux/hooks';
 
 export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: boolean }) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const { isSuperAdmin, isAdmin: isOrgAdmin } = useAuth();
+  const selectedOrgId = useAppSelector((s) => s.auth.selectedOrgId);
   const fromReturnedDevices =
     isSuperAdmin &&
     (location.state as { from?: string } | null)?.from === 'returned-devices';
@@ -46,11 +49,48 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
 
   if (deviceLoading) return <LoadingSkeleton rows={6} />;
   if (deviceError || !device) {
+    const normalized = normalizeApiError(deviceErrorObj, 'Unable to load device details.');
+    if (normalized.status === 404 || normalized.status === 403) {
+      return (
+        <div className="space-y-4">
+          <ErrorState
+            title="Device not found"
+            message="This device does not exist or is not assigned to your account."
+          />
+          <div className="flex justify-center">
+            <Button variant="outline" onClick={() => navigate(camerasRoute)}>
+              <ArrowLeft className="h-4 w-4" />
+              Back to Devices
+            </Button>
+          </div>
+        </div>
+      );
+    }
     return (
       <ErrorState
         message={getDeviceErrorMessage(deviceErrorObj, 'Unable to load device details.')}
         onRetry={() => void refetchDevice()}
       />
+    );
+  }
+
+  if (
+    isOrgAdmin &&
+    (!selectedOrgId || String(device.currentAssignment?.org.id ?? '') !== String(selectedOrgId))
+  ) {
+    return (
+      <div className="space-y-4">
+        <ErrorState
+          title="Device not available"
+          message="This device is not assigned to your selected organization."
+        />
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={() => navigate(camerasRoute)}>
+            <ArrowLeft className="h-4 w-4" />
+            Back to Devices
+          </Button>
+        </div>
+      </div>
     );
   }
 
