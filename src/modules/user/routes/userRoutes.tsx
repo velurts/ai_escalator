@@ -44,7 +44,7 @@ const ReportsPage = lazy(() =>
 );
 
 export const userRoutes = (
-  <Route element={<ProtectedRoute allowedRoles={['Customer Admin', 'Site Manager', 'Viewer']} />}>
+  <Route element={<ProtectedRoute allowedRoles={['User']} />}>
     <Route element={<UserLayout />}>
       <Route path={ROUTES.USER.ROOT} element={<Navigate to={ROUTES.USER.DASHBOARD} replace />} />
       <Route path={ROUTES.USER.DASHBOARD} element={<UserDashboardPage />} />
