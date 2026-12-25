@@ -93,10 +93,16 @@ function mapBackendAlert(raw: BackendAlert): Alert {
  * Always return a relative same-origin path so session cookies are sent
  * both through Vite's dev proxy and under a same-origin production reverse proxy.
  */
-export function getAlertMediaUrl(id: string | number, kind: 'image' | 'video'): string {
-  return kind === 'image'
-    ? API_CONFIG.endpoints.ALERTS.image(id)
-    : API_CONFIG.endpoints.ALERTS.video(id);
+export function getAlertMediaUrl(
+  id: string | number,
+  kind: 'image' | 'video',
+  download = false
+): string {
+  const base =
+    kind === 'image'
+      ? API_CONFIG.endpoints.ALERTS.image(id)
+      : API_CONFIG.endpoints.ALERTS.video(id);
+  return download ? `${base}?download=1` : base;
 }
 
 export function getAlertErrorMessage(error: unknown, fallback: string): string {

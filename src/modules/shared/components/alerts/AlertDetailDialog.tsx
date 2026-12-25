@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
-import { ChevronDown, ChevronRight, Copy, ImageIcon, VideoIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, Download, ImageIcon, VideoIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/modules/shared/components/ui/button';
 import {
@@ -23,6 +23,7 @@ import { normalizeApiError } from '@/modules/shared/utils/errorHandler';
 interface AlertDetailDialogProps {
   alertId: string;
   isSuperAdmin: boolean;
+  canDownload?: boolean;
   onClose: () => void;
 }
 
@@ -37,6 +38,7 @@ function MediaUnavailableBox() {
 export function AlertDetailDialog({
   alertId,
   isSuperAdmin,
+  canDownload = false,
   onClose,
 }: AlertDetailDialogProps) {
   const open = Boolean(alertId);
@@ -82,7 +84,7 @@ export function AlertDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Alert Details</DialogTitle>
         </DialogHeader>
@@ -170,17 +172,27 @@ export function AlertDetailDialog({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {alert.hasImage && (
                   <div className="space-y-2">
-                    <p className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
-                      <ImageIcon className="h-4 w-4 text-slate-400" />
-                      Image
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
+                        <ImageIcon className="h-4 w-4 text-slate-400" />
+                        Image
+                      </p>
+                      {canDownload && !imageFailed && (
+                        <Button asChild type="button" variant="default" size="sm">
+                          <a href={getAlertMediaUrl(alert.id, 'image', true)} download>
+                            <Download className="h-4 w-4" />
+                            Download
+                          </a>
+                        </Button>
+                      )}
+                    </div>
                     {imageFailed ? (
                       <MediaUnavailableBox />
                     ) : (
                       <img
                         src={getAlertMediaUrl(alert.id, 'image')}
                         alt={alert.title || 'Alert snapshot'}
-                        className="w-full max-h-64 rounded-[10px] border border-[#E2E8F0] bg-slate-900 object-contain"
+                        className="w-full max-h-[420px] rounded-[10px] border border-[#E2E8F0] bg-slate-900 object-contain"
                         onError={() => setImgErrorId(alertId)}
                       />
                     )}
@@ -189,10 +201,20 @@ export function AlertDetailDialog({
 
                 {alert.hasVideo && (
                   <div className="space-y-2">
-                    <p className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
-                      <VideoIcon className="h-4 w-4 text-slate-400" />
-                      Video
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
+                        <VideoIcon className="h-4 w-4 text-slate-400" />
+                        Video
+                      </p>
+                      {canDownload && !videoFailed && (
+                        <Button asChild type="button" variant="default" size="sm">
+                          <a href={getAlertMediaUrl(alert.id, 'video', true)} download>
+                            <Download className="h-4 w-4" />
+                            Download
+                          </a>
+                        </Button>
+                      )}
+                    </div>
                     {videoFailed ? (
                       <MediaUnavailableBox />
                     ) : (
@@ -203,7 +225,7 @@ export function AlertDetailDialog({
                         playsInline
                         preload="auto"
                         src={getAlertMediaUrl(alert.id, 'video')}
-                        className="w-full max-h-64 rounded-[10px] border border-[#E2E8F0] bg-black"
+                        className="w-full max-h-[420px] rounded-[10px] border border-[#E2E8F0] bg-black"
                         onError={() => setVidErrorId(alertId)}
                       />
                     )}
