@@ -71,6 +71,7 @@ export const API_CONFIG = {
     ALERTS: {
       list: '/api/alerts',
       summary: '/api/alerts/summary',
+      dailyCounts: '/api/alerts/daily-counts',
       details: (id: string | number) => `/api/alerts/${id}`,
       image: (id: string | number) => `/api/alerts/${id}/image`,
       video: (id: string | number) => `/api/alerts/${id}/video`,

@@ -24,9 +24,6 @@ interface BackendUserPayload {
   emailNotificationEnabled?: boolean;
   smsNotificationEnabled?: boolean;
   phone?: string;
-  assignedSiteIds?: string[];
-  assignedCameraIds?: string[];
-  permissions?: string[];
   status?: 'Active' | 'Inactive';
   createdAt?: string;
 }
@@ -39,16 +36,14 @@ export interface ChangePasswordPayload {
 const ROLE_MAP: Record<string, UserRoleName> = {
   SUPER_ADMIN: 'Super Admin',
   ADMIN: 'Admin',
-  USER: 'Viewer',
+  USER: 'User',
   'Super Admin': 'Super Admin',
   Admin: 'Admin',
-  'Customer Admin': 'Customer Admin',
-  'Site Manager': 'Site Manager',
-  Viewer: 'Viewer',
+  User: 'User',
 };
 
 function mapBackendUser(raw: BackendUserPayload): User {
-  const mappedRole: UserRoleName = ROLE_MAP[raw.role] ?? 'Viewer';
+  const mappedRole: UserRoleName = ROLE_MAP[raw.role] ?? 'User';
   const orgId =
     raw.organizationId ?? (raw.orgId !== null && raw.orgId !== undefined ? String(raw.orgId) : '');
   return {
@@ -77,9 +72,6 @@ function mapBackendUser(raw: BackendUserPayload): User {
     emailNotificationEnabled: Boolean(raw.emailNotificationEnabled),
     smsNotificationEnabled: Boolean(raw.smsNotificationEnabled),
     role: mappedRole,
-    assignedSiteIds: raw.assignedSiteIds ?? [],
-    assignedCameraIds: raw.assignedCameraIds ?? [],
-    permissions: raw.permissions ?? [],
     status: raw.status ?? 'Active',
     createdAt: raw.createdAt ?? new Date().toISOString(),
   };

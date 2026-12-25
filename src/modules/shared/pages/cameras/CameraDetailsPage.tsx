@@ -1,4 +1,4 @@
-import { ArrowLeft, Images } from 'lucide-react';
+import { ArrowLeft, Bell, Images } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/modules/shared/components/ui/button';
 import { ErrorState } from '@/modules/shared/components/common/ErrorState';
@@ -31,6 +31,11 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
     : isOrgAdmin
     ? ROUTES.ADMIN.DASHBOARD
     : ROUTES.USER.DASHBOARD;
+  const alertsRoute = isSuperAdmin
+    ? ROUTES.SUPER_ADMIN.ALERTS
+    : isOrgAdmin
+    ? ROUTES.ADMIN.ALERTS
+    : ROUTES.USER.ALERTS;
   const camerasRoute = isSuperAdmin
     ? fromReturnedDevices
       ? ROUTES.SUPER_ADMIN.RETURNED_DEVICES
@@ -110,6 +115,13 @@ export function CameraDetailsPage({ isAdmin: _isAdmin = true }: { isAdmin?: bool
         ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => navigate(`${alertsRoute}?deviceId=${device.id}`)}
+            >
+              <Bell className="h-4 w-4" />
+              View alerts
+            </Button>
             {(isSuperAdmin || isOrgAdmin) && (
               <Button
                 variant="outline"

@@ -13,7 +13,7 @@ export function ReportsPage({
 }) {
   return (
     <div className="space-y-6">
-      <PageHeader title={title} />
+      <PageHeader title={title} hideRefresh />
       <ComingSoon title={title} />
     </div>
   );

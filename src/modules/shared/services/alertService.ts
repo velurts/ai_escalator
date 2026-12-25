@@ -1,6 +1,11 @@
 import { API_CONFIG } from '@/config/apiConfig';
 import { apiClient } from '@/modules/shared/services/apiClient';
 import type {
+  DailyEventCountItem,
+  DailyEventCountParams,
+  DailyEventCountResponse,
+} from '@/modules/shared/types/dailyEventCount';
+import type {
   APIResponse,
   Alert,
   AlertListParams,
@@ -166,5 +171,54 @@ export const alertService = {
       API_CONFIG.endpoints.ALERTS.details(id)
     );
     return mapBackendAlert(res.data.data);
+  },
+
+  async getDailyEventCounts(params?: DailyEventCountParams): Promise<DailyEventCountResponse> {
+    const query: Record<string, string | number> = {
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 20,
+      sortBy: params?.sortBy ?? 'events',
+      sortOrder: params?.sortOrder ?? 'desc',
+    };
+    if (params?.from) query.from = params.from;
+    if (params?.to) query.to = params.to;
+    if (params?.orgId) query.orgId = params.orgId;
+    if (params?.placeId) query.placeId = params.placeId;
+    if (params?.deviceId) query.deviceId = params.deviceId;
+
+    const res = await apiClient.get<
+      APIResponse<{
+        summary: { totalDevices: number; totalEvents: number; totalAlerts: number };
+        items: Array<{
+          deviceId: number | string;
+          serialNo: string;
+          deviceName: string | null;
+          place: { id: number | string; name: string; type: EquipmentType } | null;
+          org: { id: number | string; name: string } | null;
+          eventsCount: number;
+          alertsCount: number;
+        }>;
+        pagination: Pagination;
+      }>
+    >(API_CONFIG.endpoints.ALERTS.dailyCounts, { params: query });
+
+    const data = res.data.data;
+    return {
+      summary: data.summary ?? { totalDevices: 0, totalEvents: 0, totalAlerts: 0 },
+      items: (data.items ?? []).map(
+        (item): DailyEventCountItem => ({
+          deviceId: String(item.deviceId),
+          serialNo: item.serialNo,
+          deviceName: item.deviceName ?? null,
+          place: item.place
+            ? { id: String(item.place.id), name: item.place.name, type: item.place.type }
+            : null,
+          org: item.org ? { id: String(item.org.id), name: item.org.name } : null,
+          eventsCount: item.eventsCount ?? 0,
+          alertsCount: item.alertsCount ?? 0,
+        })
+      ),
+      pagination: data.pagination,
+    };
   },
 };

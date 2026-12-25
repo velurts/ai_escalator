@@ -43,13 +43,15 @@ const UsersPage = lazy(() =>
 const AlertsPage = lazy(() =>
   import('@/modules/shared/pages/alerts/AlertsPage').then((m) => ({ default: m.AlertsPage }))
 );
+const DailyEventCountPage = lazy(() =>
+  import('@/modules/shared/pages/alerts/DailyEventCountPage').then((m) => ({
+    default: m.DailyEventCountPage,
+  }))
+);
 const MediaGalleryPage = lazy(() =>
   import('@/modules/shared/pages/media/MediaGalleryPage').then((m) => ({
     default: m.MediaGalleryPage,
   }))
-);
-const FaultsPage = lazy(() =>
-  import('@/modules/shared/pages/faults/FaultsPage').then((m) => ({ default: m.FaultsPage }))
 );
 const ReportsPage = lazy(() =>
   import('@/modules/shared/pages/reports/ReportsPage').then((m) => ({ default: m.ReportsPage }))
@@ -82,6 +84,17 @@ function AdminUsersRoute() {
 function AdminAlertsRoute() {
   const selectedOrgId = useAppSelector((s) => s.auth.selectedOrgId) ?? '';
   return <AlertsPage key={`adm-alerts-${selectedOrgId}`} panelMode="admin" fixedOrgId={selectedOrgId} />;
+}
+
+function AdminDailyEventCountRoute() {
+  const selectedOrgId = useAppSelector((s) => s.auth.selectedOrgId) ?? '';
+  return (
+    <DailyEventCountPage
+      key={`adm-daily-counts-${selectedOrgId}`}
+      panelMode="admin"
+      fixedOrgId={selectedOrgId}
+    />
+  );
 }
 
 export const adminRoutes = (
@@ -134,14 +147,11 @@ export const adminRoutes = (
           }
         />
         <Route path={ROUTES.ADMIN.ALERTS} element={<AdminAlertsRoute />} />
+        <Route path={ROUTES.ADMIN.DAILY_EVENT_COUNT} element={<AdminDailyEventCountRoute />} />
         <Route path={ROUTES.ADMIN.MEDIA} element={<MediaGalleryPage key="adm-media" />} />
         <Route
           path={ROUTES.ADMIN.CAMERA_EVENTS}
           element={<Navigate to={ROUTES.ADMIN.ALERTS} replace />}
-        />
-        <Route
-          path={ROUTES.ADMIN.FAULTS}
-          element={<FaultsPage isAdmin={false} title="Fault Monitoring" />}
         />
         <Route
           path={ROUTES.ADMIN.REPORTS}

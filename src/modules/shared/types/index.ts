@@ -4,12 +4,7 @@ export type EquipmentType = 'LIFT' | 'ESCALATOR';
 
 export type EquipmentTypeFilter = 'ALL' | EquipmentType;
 
-export type UserRoleName =
-  | 'Super Admin'
-  | 'Admin'
-  | 'Customer Admin'
-  | 'Site Manager'
-  | 'Viewer';
+export type UserRoleName = 'Super Admin' | 'Admin' | 'User';
 
 export interface APIResponse<T> {
   success: boolean;
@@ -234,12 +229,8 @@ export interface User {
   emailNotificationEnabled?: boolean;
   smsNotificationEnabled?: boolean;
   isActive?: boolean;
-  assignedSiteIds: string[];
-  assignedCameraIds: string[];
   role: UserRoleName;
-  permissions: string[];
   status: EntityStatus;
-  avatarUrl?: string;
   createdAt: string;
   updatedAt?: string;
   lastLoginAt?: string | null;

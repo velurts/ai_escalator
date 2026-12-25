@@ -111,6 +111,15 @@ function normalizeMobile(mobile?: string | null): string | null | undefined {
   return cleaned ? cleaned : null;
 }
 
+const USER_ROLE_MAP: Record<string, UserRoleName> = {
+  SUPER_ADMIN: 'Super Admin',
+  ADMIN: 'Admin',
+  USER: 'User',
+  'Super Admin': 'Super Admin',
+  Admin: 'Admin',
+  User: 'User',
+};
+
 function mapBackendUser(raw: BackendUser): User {
   const isActive = typeof raw.isActive === 'boolean' ? raw.isActive : true;
   const status: EntityStatus = isActive ? 'Active' : 'Inactive';
@@ -163,10 +172,7 @@ function mapBackendUser(raw: BackendUser): User {
     emailNotificationEnabled: Boolean(raw.emailNotificationEnabled),
     smsNotificationEnabled: Boolean(raw.smsNotificationEnabled),
     isActive,
-    assignedSiteIds: [],
-    assignedCameraIds: [],
-    role: (raw.role ?? 'USER') as UserRoleName,
-    permissions: [],
+    role: USER_ROLE_MAP[raw.role ?? 'USER'] ?? 'User',
     status,
     createdAt: raw.createdAt ?? new Date().toISOString(),
     updatedAt: raw.updatedAt ?? raw.createdAt ?? new Date().toISOString(),
