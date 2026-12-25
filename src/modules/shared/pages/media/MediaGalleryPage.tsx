@@ -282,9 +282,10 @@ export function MediaGalleryPage() {
     <div className="space-y-5">
       <PageHeader
         title="Media Gallery"
+        hideRefresh
         actions={
           <Button
-            variant="outline"
+            variant="default"
             size="sm"
             onClick={() => void refetchFiles()}
             disabled={!deviceId || filesFetching}

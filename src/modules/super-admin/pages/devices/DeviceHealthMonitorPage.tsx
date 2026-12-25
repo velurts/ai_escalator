@@ -360,6 +360,7 @@ export function DeviceHealthMonitorPage({
     <div className="space-y-5">
       <PageHeader
         title={isAdminMode || isUserMode ? 'Device Status' : 'Device Health Monitor'}
+        hideRefresh
         breadcrumbs={[
           {
             label: 'Dashboard',
@@ -389,7 +390,7 @@ export function DeviceHealthMonitorPage({
                 <BarChart3 className="h-3.5 w-3.5" />Analytics
               </button>
             </div>
-            <Button type="button" variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+            <Button type="button" variant="default" size="sm" disabled={isFetching} onClick={() => void refetch()}>
               <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />Refresh
             </Button>
           </div>
