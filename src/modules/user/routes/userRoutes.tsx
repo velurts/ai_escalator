@@ -28,11 +28,13 @@ const CameraDetailsPage = lazy(() =>
     default: m.CameraDetailsPage,
   }))
 );
-const FaultsPage = lazy(() =>
-  import('@/modules/shared/pages/faults/FaultsPage').then((m) => ({ default: m.FaultsPage }))
-);
 const AlertsPage = lazy(() =>
   import('@/modules/shared/pages/alerts/AlertsPage').then((m) => ({ default: m.AlertsPage }))
+);
+const DailyEventCountPage = lazy(() =>
+  import('@/modules/shared/pages/alerts/DailyEventCountPage').then((m) => ({
+    default: m.DailyEventCountPage,
+  }))
 );
 const MediaGalleryPage = lazy(() =>
   import('@/modules/shared/pages/media/MediaGalleryPage').then((m) => ({
@@ -91,12 +93,12 @@ export const userRoutes = (
       />
       <Route path={ROUTES.USER.CAMERA_DETAILS()} element={<CameraDetailsPage isAdmin={false} />} />
       <Route
-        path={ROUTES.USER.FAULTS}
-        element={<FaultsPage isAdmin={false} title="Fault Monitoring" />}
-      />
-      <Route
         path={ROUTES.USER.ALERTS}
         element={<AlertsPage key="usr-alerts" panelMode="user" />}
+      />
+      <Route
+        path={ROUTES.USER.DAILY_EVENT_COUNT}
+        element={<DailyEventCountPage key="usr-daily-counts" panelMode="user" />}
       />
       <Route path={ROUTES.USER.MEDIA} element={<MediaGalleryPage key="usr-media" />} />
       <Route

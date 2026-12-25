@@ -22,6 +22,7 @@ import {
   localDateStartToIso,
 } from '@/modules/shared/constants/alerts';
 import { useAlerts } from '@/modules/shared/queries/alertQueries';
+import { useDevices } from '@/modules/shared/queries/deviceQueries';
 import { useAllPlaces } from '@/modules/shared/queries/placeQueries';
 import { getAlertErrorMessage } from '@/modules/shared/services/alertService';
 import { useAllOrganizations } from '@/modules/super-admin/queries/organizationQueries';
@@ -71,6 +72,7 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
     ? (searchParams.get('orgId') ?? 'ALL')
     : 'ALL';
   const placeId = canFilterOrgAndPlace ? (searchParams.get('placeId') ?? 'ALL') : 'ALL';
+  const deviceId = searchParams.get('deviceId') ?? 'ALL';
   const fromDate = searchParams.get('from') ?? '';
   const toDate = searchParams.get('to') ?? '';
 
@@ -124,6 +126,34 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
 
   const effectivePlaceId = isInvalidFixedOrgPlace ? 'ALL' : placeId;
 
+  const { data: devicesData, isSuccess: devicesLoaded } = useDevices(
+    {
+      page: 1,
+      limit: 100,
+      status: isSuperAdmin ? 'all' : 'ASSIGNED',
+      ...(canFilterOrgAndPlace && orgId !== 'ALL' ? { orgId } : {}),
+      ...(canFilterOrgAndPlace && effectivePlaceId !== 'ALL' ? { placeId: effectivePlaceId } : {}),
+    },
+    !hasFixedOrg || orgId !== 'ALL'
+  );
+  const devices = devicesData?.items ?? [];
+
+  const isInvalidFixedOrgDevice =
+    hasFixedOrg &&
+    devicesLoaded &&
+    deviceId !== 'ALL' &&
+    devices.every((d) => String(d.id) !== String(deviceId));
+
+  useEffect(() => {
+    if (!isInvalidFixedOrgDevice) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('deviceId');
+    next.set('page', '1');
+    setSearchParams(next, { replace: true });
+  }, [isInvalidFixedOrgDevice, searchParams, setSearchParams]);
+
+  const effectiveDeviceId = isInvalidFixedOrgDevice ? 'ALL' : deviceId;
+
   const fromIso = fromDate ? localDateStartToIso(fromDate) : undefined;
   const toIso = toDate ? localDateEndToIso(toDate) : undefined;
 
@@ -133,6 +163,7 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
       limit,
       ...(canFilterOrgAndPlace && orgId !== 'ALL' ? { orgId } : {}),
       ...(canFilterOrgAndPlace && effectivePlaceId !== 'ALL' ? { placeId: effectivePlaceId } : {}),
+      ...(effectiveDeviceId !== 'ALL' ? { deviceId: effectiveDeviceId } : {}),
       ...(severity !== 'ALL' ? { severity } : {}),
       ...(type !== 'ALL' ? { type } : {}),
       ...(fromIso ? { from: fromIso } : {}),
@@ -238,6 +269,7 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
     type !== 'ALL' ||
     (!hasFixedOrg && orgId !== 'ALL') ||
     placeId !== 'ALL' ||
+    deviceId !== 'ALL' ||
     Boolean(fromDate) ||
     Boolean(toDate);
 
@@ -267,19 +299,28 @@ export function AlertsPage({ panelMode = 'user', title = 'Alerts', fixedOrgId }:
               {!hasFixedOrg && (
                 <FilterDropdown
                   value={orgId}
-                  onChange={(v) => updateParams({ orgId: v, placeId: 'ALL' })}
+                  onChange={(v) => updateParams({ orgId: v, placeId: 'ALL', deviceId: 'ALL' })}
                   allLabel="All Organizations"
                   options={orgs.map((o) => ({ label: o.name, value: o.id }))}
                 />
               )}
               <FilterDropdown
                 value={placeId}
-                onChange={(v) => updateParams({ placeId: v })}
+                onChange={(v) => updateParams({ placeId: v, deviceId: 'ALL' })}
                 allLabel="All Locations"
                 options={places.map((p) => ({ label: p.name, value: p.id }))}
               />
             </>
           )}
+          <FilterDropdown
+            value={deviceId}
+            onChange={(v) => updateParams({ deviceId: v })}
+            allLabel="All Devices"
+            options={devices.map((d) => ({
+              label: d.name ? `${d.serialNo} · ${d.name}` : d.serialNo,
+              value: d.id,
+            }))}
+          />
           <Input
             type="date"
             aria-label="From date"

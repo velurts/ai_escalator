@@ -123,7 +123,7 @@ export function AdminLiveMonitoringView({
             )}
             <Button
               type="button"
-              variant="outline"
+              variant="default"
               size="sm"
               disabled={isFetching}
               onClick={() => void refetch()}

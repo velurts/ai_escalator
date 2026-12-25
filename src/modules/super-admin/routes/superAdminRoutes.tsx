@@ -26,6 +26,11 @@ const UsersPage = lazy(() =>
 const AlertsPage = lazy(() =>
   import('@/modules/shared/pages/alerts/AlertsPage').then((m) => ({ default: m.AlertsPage }))
 );
+const DailyEventCountPage = lazy(() =>
+  import('@/modules/shared/pages/alerts/DailyEventCountPage').then((m) => ({
+    default: m.DailyEventCountPage,
+  }))
+);
 const MediaGalleryPage = lazy(() =>
   import('@/modules/shared/pages/media/MediaGalleryPage').then((m) => ({
     default: m.MediaGalleryPage,
@@ -70,6 +75,10 @@ export const superAdminRoutes = (
       <Route
         path={ROUTES.SUPER_ADMIN.ALERTS}
         element={<AlertsPage key="sa-alerts" panelMode="super-admin" />}
+      />
+      <Route
+        path={ROUTES.SUPER_ADMIN.DAILY_EVENT_COUNT}
+        element={<DailyEventCountPage key="sa-daily-counts" panelMode="super-admin" />}
       />
       <Route path={ROUTES.SUPER_ADMIN.MEDIA} element={<MediaGalleryPage key="sa-media" />} />
       <Route
